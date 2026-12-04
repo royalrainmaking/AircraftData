@@ -22,6 +22,7 @@ function doPost(e) {
     const p = JSON.parse(e.postData.contents);
     const who = auth(p);
     if (p.action === 'heliImport') return out(heliImport(p, who));
+    if (/^reg(Add|Edit|Delete)$/.test(p.action)) return out(regWrite(p, who));
     const sh = SpreadsheetApp.getActive().getSheetByName(SHEET);
     if (!sh) throw new Error('ไม่พบแท็บ ' + SHEET);
     if (p.action === 'append') return out(append(sh, p, who));
@@ -139,4 +140,37 @@ function heliImport(p, who) {
   const nr = put('อายุชิ้นส่วน ฮ.', p.cols, (p.rows || []).map(stamp));
   const nh = put('ตัวนับ ฮ.', p.hcols, (p.heads || []).map(stamp));
   return { ok: true, rows: nr, heads: nh };
+}
+
+/* ===== ทะเบียนอากาศยาน: เพิ่ม / แก้ไข / ลบ จากเว็บ =====
+ * แท็บ "ทะเบียนอากาศยาน" แถว 1 = หัวตาราง, คอลัมน์ A = หมายเลข (ใช้เป็นคีย์)
+ * A หมายเลข · B ประเภท · C แบบ · D S/N · E วันที่เข้าประจำการ · F ที่ตั้งหลัก · G หมายเหตุ
+ * H ราคาที่จัดซื้อ (บาท) · I หมายเลขครุภัณฑ์ · J เลขที่สัญญา · K ปีที่ผลิต
+ * ทุกการเปลี่ยนแปลงเก็บค่าเดิมไว้ในแท็บ "ประวัติแก้ไขทะเบียน" (ลบแล้วกู้คืนจากแท็บนี้ได้) */
+const REG = 'ทะเบียนอากาศยาน', REG_N = 11, REG_LOG = 'ประวัติแก้ไขทะเบียน';
+function regWrite(p, who) {
+  const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(REG); if (!sh) throw new Error('ไม่พบแท็บ ' + REG);
+  let lg = ss.getSheetByName(REG_LOG);
+  if (!lg) { lg = ss.insertSheet(REG_LOG); lg.getRange(1, 1, 1, 6).setValues([['เวลา', 'ผู้แก้ไข', 'การกระทำ', 'หมายเลข', 'ค่าเดิม', 'ค่าใหม่']]).setFontWeight('bold'); lg.setFrozenRows(1); }
+  if (sh.getMaxColumns() < REG_N) sh.insertColumnsAfter(sh.getMaxColumns(), REG_N - sh.getMaxColumns());
+  const n = Math.max(0, sh.getLastRow() - 1);
+  const ids = n ? sh.getRange(2, 1, n, 1).getDisplayValues().map(r => String(r[0]).trim()) : [];
+  const key = String(p.id || '').trim();
+  const row = (p.row || []).slice(0, REG_N).map(v => v == null ? '' : String(v).trim()); while (row.length < REG_N) row.push('');
+  const log = (act, oldV, newV) => lg.appendRow([now_(), who, act, key || row[0], oldV ? JSON.stringify(oldV) : '', newV ? JSON.stringify(newV) : '']);
+  if (p.action === 'regAdd') {
+    if (!/^\d{3,6}$/.test(row[0])) throw new Error('หมายเลขอากาศยานต้องเป็นตัวเลข');
+    if (ids.includes(row[0])) throw new Error('มีหมายเลข ' + row[0] + ' ในทะเบียนแล้ว');
+    const r = sh.getLastRow() + 1; const rg = sh.getRange(r, 1, 1, REG_N); rg.setNumberFormat('@'); rg.setValues([row]);
+    log('เพิ่ม', null, row); return { ok: true, row: r };
+  }
+  const i = ids.indexOf(key); if (i < 0) throw new Error('ไม่พบหมายเลข ' + key + ' ในทะเบียน');
+  const r = i + 2, old = sh.getRange(r, 1, 1, REG_N).getDisplayValues()[0];
+  if (p.action === 'regEdit') {
+    if (!/^\d{3,6}$/.test(row[0])) throw new Error('หมายเลขอากาศยานต้องเป็นตัวเลข');
+    if (row[0] !== key && ids.includes(row[0])) throw new Error('มีหมายเลข ' + row[0] + ' ในทะเบียนแล้ว');
+    const rg = sh.getRange(r, 1, 1, REG_N); rg.setNumberFormat('@'); rg.setValues([row]);
+    log('แก้ไข', old, row); return { ok: true };
+  }
+  sh.deleteRow(r); log('ลบ', old, null); return { ok: true };
 }
