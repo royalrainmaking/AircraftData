@@ -1227,7 +1227,7 @@ p.ep-n{padding-left:0}
     <div class="mh">รายงาน</div>
     <button type="button" class="mi" data-view="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18v-2H5V3zm4 10h3v5H7zm5-6h3v11h-3zm5 3h3v8h-3z"/></svg><span>ประวัติย้อนหลัง</span></button>
   </nav>
-  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 9/12/2569 11:30</span></div>
+  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 9/12/2569 13:15</span></div>
 </aside>
 <div class="scrim" id="scrim"></div>
 <div class="page">
@@ -1538,7 +1538,7 @@ function replay(c, extra) {
       }
       // สมุดไม่มีรายการ Overhaul แต่ถอดไป (TSO > 0 หรือระบุว่าส่ง Overhaul) แล้วกลับมาติดตั้งด้วย TSO 0:00 = ผ่าน Overhaul มาแล้ว
       if (typeof bTSO === 'number' && bTSO < 0.1 && lastRem && !(lastOH && lastOH >= lastRem.d) && (/OVERHAUL|O\/H\b|ยกเครื่อง/i.test(lastRem.note) || lastRem.realTSO > 0.5 || (typeof bTSN === 'number' && ohPts.some(x => Math.abs(x - bTSN) <= 5)))) {
-        lastOH = e.d; ohImp = { from: lastRem.d, to: e.d }; tso = 0; ohList.push({ d: e.d, kind: 'Overhaul', imp: true, from: lastRem.d, tsn: typeof bTSN === 'number' ? bTSN : null });
+        lastOH = e.d; ohImp = { from: lastRem.d, to: e.d }; tso = 0; xTSO = 0; ohList.push({ d: e.d, kind: 'Overhaul', imp: true, from: lastRem.d, tsn: typeof bTSN === 'number' ? bTSN : null });
         f.push(['info', `สมุดไม่มีรายการ Overhaul แต่ถอดเมื่อ ${fmtD(lastRem.d)}${lastRem.realTSO > 0.5 ? ` (TSO ${fmtH(lastRem.realTSO, c.unit)})` : /OVERHAUL|O\/H\b|ยกเครื่อง/i.test(lastRem.note) ? ' เพื่อ Overhaul' : ''} แล้วติดตั้งครั้งนี้ด้วย TSO 0:00 ระบบถือว่า Overhaul แล้ว (ช่วง ${fmtD(lastRem.d)} – ${fmtD(e.d)}) · ควรลงรายการ Overhaul ตามใบรับรองเพื่อให้วันครบกำหนดตามปฏิทินถูกต้อง`]);
       }
       on = { ac: e.ac, pos: e.pos, act: typeof act === 'number' ? act : null, tsn: typeof bTSN === 'number' ? bTSN : xTSN, tso: typeof bTSO === 'number' ? bTSO : xTSO, ld: +e.ld || null, d: e.d };
@@ -1569,11 +1569,16 @@ function replay(c, extra) {
       xTSN = on ? null : tsn; xTSO = 0; tso = 0; if (typeof bTSN === 'number') tsn = bTSN; else if (on) tsn = null; on = null; lastOH = e.d; lastRem = null; ohImp = null;
       ohList.push({ d: e.d, kind: /HSI|HOT SECTION/i.test((e.note || '') + ' ' + (e.raw || '')) && !/OVERHAUL/i.test((e.note || '') + ' ' + (e.raw || '')) ? 'HSI' : 'Overhaul', tsn: typeof bTSN === 'number' ? bTSN : tsn, shop: e.shop || '', cert: e.cert || '' });
     } else if (e.t === 'เก็บรักษา' || e.t === 'จำหน่าย') { if (on) f.push(['warn', 'ยังติดตั้งอยู่บนอากาศยาน']); }
-    else { if (on && typeof act === 'number' && on.act !== null) { xTSN = on.tsn !== null ? on.tsn + act - on.act : null; xTSO = on.tso !== null ? on.tso + act - on.act : null; } }
-    if (e.t !== 'Overhaul' && e.t !== 'ยอดยกมา' && typeof bTSO === 'number' && bTSO === 0 && typeof bTSN === 'number' && bTSN > 0 && !lastOH && !ohPrev)
+    else { if (on && typeof act === 'number' && on.act !== null) { xTSN = on.tsn !== null ? on.tsn + act - on.act : null; xTSO = on.tso !== null ? on.tso + act - on.act : null; }
+      // ผลิตใหม่ / เปลี่ยน Hub ใหม่จากโรงงาน = เริ่มนับอายุตามปฏิทินใหม่ แต่ไม่ใช่ Overhaul
+      if (!on && /MANUFACTURED NEW|HUB ASSEMBLY.{0,40}NEW|NEW HUB|ผลิตใหม่/i.test((e.note || '') + ' ' + (e.raw || ''))) {
+        const first = !rows.some(x => x.e.t === 'ติดตั้ง'); lastOH = e.d; lastRem = null; ohImp = null; tso = 0; if (!first) tsn = 0;
+        ohList.push({ d: e.d, kind: 'New', first, tsn: null });
+      } }
+    if (e.t !== 'Overhaul' && e.t !== 'ยอดยกมา' && typeof bTSO === 'number' && bTSO === 0 && typeof bTSN === 'number' && bTSN > 0 && !ohList.some(o => o.kind === 'Overhaul') && !ohPrev)
       f.push(['info', 'ยังไม่เคย Overhaul แต่สมุดเขียน TSO 0:00 ระบบจะใช้ TSN คำนวณชั่วโมงคงเหลือแทน']);
     for (const [lab, b, x] of [['TSN', bTSN, xTSN], ['TSO', bTSO, xTSO]])
-      if (typeof b === 'number' && typeof x === 'number' && Math.abs(b - x) > 0.15 && !(lab === 'TSO' && !lastOH && !ohPrev && b === 0))
+      if (typeof b === 'number' && typeof x === 'number' && Math.abs(b - x) > 0.15 && !(lab === 'TSO' && !ohList.some(o => o.kind === 'Overhaul') && !ohPrev && b === 0))
         f.push(['warn', `${lab} ในสมุด ${fmtH(b, c.unit)} ต่างจากที่คำนวณได้ ${fmtH(x, c.unit)} (${fmtH(b - x, c.unit)} ชม.)`]);
     if (e._draft && c.ev.some(o => o.d === e.d && o.t === e.t && (o.ac || '') === (e.ac || ''))) f.unshift(['info', 'มีรายการนี้ในประวัติแล้ว (อาจบันทึกซ้ำ)']);
     rows.push({ e, f, xTSN, xTSO, tsn, tso, on0: e.t === 'ยอดยกมา' ? on : null, isDraft: !!e._draft, dk: e._draft || 0, isNew: saved.includes(e._src) });
@@ -1609,7 +1614,7 @@ function renderComp() {
   if (!cal && c.sheet && c.sheet.due) { const dd = isoFrom(c.sheet.due); if (dd) { const days = Math.round((new Date(dd) - new Date()) / 864e5); cal = `<div class="k"><span>ครบกำหนด Overhaul</span><b class="${days < 0 ? 'tcrit' : days < 90 ? 'twarn' : ''}">${fmtD(dd)}</b><small>${days < 0 ? `เลยกำหนด ${-days} วัน` : `อีก ${days} วัน`} · คำนวณจากสมุดประวัติ</small></div>`; } }
   const flags = r.rows.reduce((s, x) => s + x.f.filter(f => f[0] !== 'info').length, 0);
   $('#comp').innerHTML = `<div class="chead"><img src="${IMG[c.kind === 'eng' ? 'engine' : 'prop'] || ''}"><div><div class="sub">${c.kind === 'eng' ? 'สมุดประวัติเครื่องยนต์' : 'สมุดประวัติใบพัด'}</div><h2>${esc(c.sn)} <span>${esc(c.model)}</span></h2>
-    <div class="tags">${c.ev.filter(e => !e.void).length ? `${r.on ? `<span class="pill ok">Installed</span><span class="sub">บ.${r.on.ac} ${r.on.pos} ตั้งแต่ ${fmtD(r.on.d)}</span>` : '<span class="pill mute">Not Installed</span>'}${flags ? `<span class="pill warn">Review ${flags}</span>` : '<span class="pill ok">Data Complete</span>'}` : `<span class="pill ${c.st === 'ติดตั้ง' ? 'ok' : 'mute'}">${esc(cstEn(c.st))}</span>${c.st === 'ติดตั้ง' && c.where ? `<span class="sub">${esc(c.where)}</span>` : ''}<span class="pill info">No Logbook</span>`}</div>
+    <div class="tags">${c.ev.filter(e => !e.void).length ? `${r.on ? `<span class="pill ok">Installed</span><span class="sub">บ.${r.on.ac}${r.on.pos ? ' ' + r.on.pos : ''} ตั้งแต่ ${fmtD(r.on.d)}</span>` : '<span class="pill mute">Not Installed</span>'}${flags ? `<span class="pill warn">Review ${flags}</span>` : '<span class="pill ok">Data Complete</span>'}` : `<span class="pill ${c.st === 'ติดตั้ง' ? 'ok' : 'mute'}">${esc(cstEn(c.st))}</span>${c.st === 'ติดตั้ง' && c.where ? `<span class="sub">${esc(c.where)}</span>` : ''}<span class="pill info">No Logbook</span>`}</div>
     <dl>${c.master.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl><div class="sub">ที่มา: ${esc(c.src)}</div></div></div>
    <div class="kgrid">
     ${(() => { const sh = c.sheet || {}, hasN = n && typeof n.tsn === 'number', src = `จากสมุด (ยอดยกมา)${sh.asOf ? " ณ " + sh.asOf : ""}`;
@@ -1621,7 +1626,7 @@ function renderComp() {
     ${cal}
     ${(() => { const L = r.ohList || [], extra = r.ohCarry ? Math.max(0, r.ohCarry.n - L.filter(o => o.kind === 'Overhaul' && o.d <= r.ohCarry.d).length) : 0;
       if (!L.length && !extra) return `<div class="k ohk"><span>Overhaul แล้ว</span><b>0 ครั้ง</b><small>${c.ev.filter(e => !e.void).length ? 'สมุดยังไม่มีรายการ Overhaul' : 'รอบันทึกสมุด'}</small></div>`;
-      return `<div class="k ohk"><span>Overhaul แล้ว</span><b>${r.ohN} ครั้ง</b><ol class="ohl">${extra ? `<li><span class="sub">ก่อนยอดยกมา ${fmtD(r.ohCarry.d)}: ${extra} ครั้ง (ไม่ทราบวันที่)</span></li>` : ''}${L.map(o => `<li><b>${fmtD(o.d)}</b> ${o.kind === 'HSI' ? '<span class="pill info">HSI</span> ' : ''}${o.imp ? `<span class="sub">${typeof o.tsn === 'number' ? 'ที่ TSN ' + fmtH(o.tsn, u) + ' · ' : ''}ไม่มีรายการ OH ในสมุด ใช้วันติดตั้งกลับ (OH จริงช่วง ${fmtD(o.from)} – ${fmtD(o.d)})</span>` : `<span class="sub">${typeof o.tsn === 'number' ? 'ที่ TSN ' + fmtH(o.tsn, u) : ''}${o.shop ? ' · ' + esc(o.shop) : ''}</span>`}</li>`).join('')}</ol></div>`; })()}
+      return `<div class="k ohk"><span>Overhaul แล้ว</span><b>${r.ohN} ครั้ง</b><ol class="ohl">${extra ? `<li><span class="sub">ก่อนยอดยกมา ${fmtD(r.ohCarry.d)}: ${extra} ครั้ง (ไม่ทราบวันที่)</span></li>` : ''}${L.map(o => `<li><b>${fmtD(o.d)}</b> ${o.kind === 'HSI' ? '<span class="pill info">HSI</span> ' : o.kind === 'New' ? `<span class="pill ok">${o.first ? 'ผลิตใหม่' : 'Hub ใหม่จากโรงงาน'}</span> ` : ''}${o.imp ? `<span class="sub">${typeof o.tsn === 'number' ? 'ที่ TSN ' + fmtH(o.tsn, u) + ' · ' : ''}ไม่มีรายการ OH ในสมุด ใช้วันติดตั้งกลับ (OH จริงช่วง ${fmtD(o.from)} – ${fmtD(o.d)})</span>` : `<span class="sub">${typeof o.tsn === 'number' ? 'ที่ TSN ' + fmtH(o.tsn, u) : ''}${o.shop ? ' · ' + esc(o.shop) : ''}</span>`}</li>`).join('')}</ol></div>`; })()}
    </div>
    ${n && n.dly ? `<div class="calc">ชั่วโมงปัจจุบันคำนวณเอง: ชม.อากาศยาน บ.${n.ac} จากรายงานประจำวัน ${fmtD(n.dly.d)} = <b>${fmtH(n.dly.h, u)}</b> − ${r.on.open ? 'ตอนยอดยกมา ' + fmtD(r.on.anchor) : 'ตอนติดตั้ง'} <b>${fmtH(r.on.act, u)}</b> = บินไป <b>${fmtH(n.dh, u)}</b> ชม. ไม่ต้องแก้ตัวเลขในชีตเอง${DAILY_COMP[cur] && typeof n.tsn === 'number' ? `<br>เทียบกับรายงานประจำวันช่อง ${DAILY_COMP[cur].col} = <b>${fmtH(DAILY_COMP[cur].h, u)}</b> ต่างกัน ${fmtH(DAILY_COMP[cur].h - n.tsn, u)} ชม. (อาจมาจาก ground run / ทดสอบเครื่อง)` : ''}</div>` : ''}${dashComp(c, r)}`;
   $('#hist').innerHTML = !r.rows.length ? '<p class="hint">ยังไม่มีรายการในสมุดเล่มนี้</p>' : `<table class="t"><thead><tr><th>วันที่</th><th>รายการ</th><th>อากาศยาน</th><th class="n">A/C time</th><th class="n">L/D</th><th class="n">TSN</th><th class="n">TSO</th><th>รายละเอียด</th><th>ผู้ลงนาม</th></tr></thead><tbody>${r.rows.map(x => {
