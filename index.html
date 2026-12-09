@@ -558,6 +558,7 @@ html,body{overflow-x:hidden}
 #v-book .lb tr.void .ink{text-decoration:line-through;color:#A9B0C3}
 #v-book .edtag{display:inline-block;margin:0 8px 6px;font-size:11.5px;background:#FEF3C7;color:#B87700;border-radius:4px;padding:0 6px;cursor:help}
 #v-book .edtag.vd{background:#FFE4E6;color:#BE123C}
+#v-book .ohk ol.ohl{margin:4px 0 0;padding-left:18px;font-size:12.5px;line-height:1.55}#v-book .ohk ol.ohl b{font-size:12.5px;font-weight:600}
 #v-book .edtag.acc{background:#E0F2FE;color:#0369A1;margin:0 6px 4px 0}
 #v-book .lb tr.new td,#v-book .lb tr.editing td{background:#fff}
 #v-book .lb tr.editing td:not(.nob){background:#FFFBEA}
@@ -1226,7 +1227,7 @@ p.ep-n{padding-left:0}
     <div class="mh">รายงาน</div>
     <button type="button" class="mi" data-view="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18v-2H5V3zm4 10h3v5H7zm5-6h3v11h-3zm5 3h3v8h-3z"/></svg><span>ประวัติย้อนหลัง</span></button>
   </nav>
-  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 9/12/2569 10:45</span></div>
+  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 9/12/2569 11:30</span></div>
 </aside>
 <div class="scrim" id="scrim"></div>
 <div class="page">
@@ -1519,7 +1520,8 @@ function replay(c, extra) {
   if (c.kind === 'ac') return replayAC(c, extra);
   const xs = Array.isArray(extra) ? extra : extra ? [extra] : [];
   const evs = [...c.ev.filter(e => !e.void).map(e => ({ ...e, _src: e })), ...xs.map((x, k) => ({ ...x, _draft: k + 1 }))].map((e, i) => ({ ...e, _i: i })).sort((a, b) => a.d.localeCompare(b.d) || a._i - b._i);
-  let on = null, tsn = null, tso = null, csn = null, lastOH = null, ohShop = false, ohPrev = 0;
+  let on = null, tsn = null, tso = null, csn = null, lastOH = null, ohShop = false, ohPrev = 0, lastRem = null, ohImp = null, ohCarry = null; const ohList = [];
+  const ohPts = evs.map(e => [parseH(e.tsn), parseH(e.tso)]).filter(([a, b]) => typeof a === 'number' && typeof b === 'number' && b > 0.5 && b < a - 0.5).map(([a, b]) => a - b);
   const acLast = {}; // ชั่วโมงล่าสุดที่เห็นของแต่ละลำ (จากทุกชิ้นส่วน)
   for (const k in COMP) for (const e of COMP[k].ev) if (e.ac && e.act) { const v = parseH(e.act); if (typeof v === 'number' && (!acLast[e.ac] || e.d > acLast[e.ac].d)) acLast[e.ac] = { d: e.d, h: v, by: k, ev: e }; }
   const rows = [];
@@ -1533,6 +1535,11 @@ function replay(c, extra) {
       for (const k in COMP) for (const o of COMP[k].ev) if (o !== e && o.ac === e.ac && o.act && o.d <= e.d && o.d >= (on ? '' : '0')) {
         const v = parseH(o.act); if (typeof v === 'number' && typeof act === 'number' && v > act + 0.05 && o.d <= e.d && (o.d < e.d || o.t === 'ถอด'))
           { f.push(['warn', `ชม.อากาศยาน บ.${e.ac} ที่บันทึก ${fmtH(act, c.unit)} น้อยกว่าที่เคยบันทึกไว้ ${fmtH(v, c.unit)} (${fmtD(o.d)} ${k === keyOf(c) ? '' : 'สมุด ' + COMP[k].sn})`]); break; }
+      }
+      // สมุดไม่มีรายการ Overhaul แต่ถอดไป (TSO > 0 หรือระบุว่าส่ง Overhaul) แล้วกลับมาติดตั้งด้วย TSO 0:00 = ผ่าน Overhaul มาแล้ว
+      if (typeof bTSO === 'number' && bTSO < 0.1 && lastRem && !(lastOH && lastOH >= lastRem.d) && (/OVERHAUL|O\/H\b|ยกเครื่อง/i.test(lastRem.note) || lastRem.realTSO > 0.5 || (typeof bTSN === 'number' && ohPts.some(x => Math.abs(x - bTSN) <= 5)))) {
+        lastOH = e.d; ohImp = { from: lastRem.d, to: e.d }; tso = 0; ohList.push({ d: e.d, kind: 'Overhaul', imp: true, from: lastRem.d, tsn: typeof bTSN === 'number' ? bTSN : null });
+        f.push(['info', `สมุดไม่มีรายการ Overhaul แต่ถอดเมื่อ ${fmtD(lastRem.d)}${lastRem.realTSO > 0.5 ? ` (TSO ${fmtH(lastRem.realTSO, c.unit)})` : /OVERHAUL|O\/H\b|ยกเครื่อง/i.test(lastRem.note) ? ' เพื่อ Overhaul' : ''} แล้วติดตั้งครั้งนี้ด้วย TSO 0:00 ระบบถือว่า Overhaul แล้ว (ช่วง ${fmtD(lastRem.d)} – ${fmtD(e.d)}) · ควรลงรายการ Overhaul ตามใบรับรองเพื่อให้วันครบกำหนดตามปฏิทินถูกต้อง`]);
       }
       on = { ac: e.ac, pos: e.pos, act: typeof act === 'number' ? act : null, tsn: typeof bTSN === 'number' ? bTSN : xTSN, tso: typeof bTSO === 'number' ? bTSO : xTSO, ld: +e.ld || null, d: e.d };
       if (on.tsn === null && typeof act === 'number' && tsn === null && rows.length === 0) on.tsn = 0;
@@ -1550,15 +1557,17 @@ function replay(c, extra) {
         }
       }
       tsn = typeof bTSN === 'number' ? bTSN : xTSN; tso = typeof bTSO === 'number' ? bTSO : xTSO; on = null;
+      lastRem = { d: e.d, tso: typeof tso === 'number' ? tso : null, realTSO: typeof bTSO === 'number' && typeof bTSN === 'number' && bTSO < bTSN - 0.5 ? bTSO : 0, note: (e.note || '') + ' ' + (e.raw || '') };
     } else if (e.t === 'ยอดยกมา') {
       const tx = e.note || e.raw || ''; const mOH = tx.match(/Overhaul แล้ว: (\d+)/); const mI = tx.match(/ติดตั้งเมื่อ: (\d{1,2}\/\d{1,2}\/\d{4})/); const mP = tx.match(/OH\/ติดตั้งล่าสุด: (\d{1,2}\/\d{1,2}\/\d{4})/);
-      if (mOH && +mOH[1] > 0) { ohPrev = +mOH[1]; } if (mP && c.kind === 'prop') lastOH = isoFrom(mP[1]) || lastOH;
+      if (mOH && +mOH[1] > 0) { ohPrev = +mOH[1]; ohCarry = { n: +mOH[1], d: e.d }; } if (mP && c.kind === 'prop') lastOH = isoFrom(mP[1]) || lastOH;
       if (typeof bTSN === 'number') tsn = bTSN; if (typeof bTSO === 'number') tso = bTSO;
       on = e.ac ? { ac: e.ac, pos: e.pos, act: typeof act === 'number' ? act : null, tsn: typeof bTSN === 'number' ? bTSN : null, tso: typeof bTSO === 'number' ? bTSO : null, ld: +e.ld || null, d: (mI && isoFrom(mI[1])) || (mP && isoFrom(mP[1])) || e.d, open: true, anchor: e.d } : null;
     } else if (e.t === 'Overhaul') {
       if (on) f.push(['warn', `ยังไม่มีรายการถอดจาก บ.${on.ac} ก่อนส่ง Overhaul`]);
       if (bTSN === 'UNK') f.push(['info', 'ใบรับรองระบุ TSN: UNK (ไม่ทราบ)']);
-      xTSN = on ? null : tsn; xTSO = 0; tso = 0; if (typeof bTSN === 'number') tsn = bTSN; else if (on) tsn = null; on = null; lastOH = e.d;
+      xTSN = on ? null : tsn; xTSO = 0; tso = 0; if (typeof bTSN === 'number') tsn = bTSN; else if (on) tsn = null; on = null; lastOH = e.d; lastRem = null; ohImp = null;
+      ohList.push({ d: e.d, kind: /HSI|HOT SECTION/i.test((e.note || '') + ' ' + (e.raw || '')) && !/OVERHAUL/i.test((e.note || '') + ' ' + (e.raw || '')) ? 'HSI' : 'Overhaul', tsn: typeof bTSN === 'number' ? bTSN : tsn, shop: e.shop || '', cert: e.cert || '' });
     } else if (e.t === 'เก็บรักษา' || e.t === 'จำหน่าย') { if (on) f.push(['warn', 'ยังติดตั้งอยู่บนอากาศยาน']); }
     else { if (on && typeof act === 'number' && on.act !== null) { xTSN = on.tsn !== null ? on.tsn + act - on.act : null; xTSO = on.tso !== null ? on.tso + act - on.act : null; } }
     if (e.t !== 'Overhaul' && e.t !== 'ยอดยกมา' && typeof bTSO === 'number' && bTSO === 0 && typeof bTSN === 'number' && bTSN > 0 && !lastOH && !ohPrev)
@@ -1572,7 +1581,8 @@ function replay(c, extra) {
   // สถานะปัจจุบัน
   let now = null;
   if (on) { const dly = DAILY[on.ac]; if (dly && on.act !== null) { const dh = dly.h - on.act; now = { ac: on.ac, pos: on.pos, dly, dh, tsn: on.tsn !== null ? on.tsn + dh : null, tso: on.tso !== null ? on.tso + dh : null, since: on.d }; } else now = { ac: on.ac, pos: on.pos, since: on.d }; }
-  return { rows, on, now, tsn, tso, lastOH, ohPrev, ohBase: !!(lastOH || ohPrev || (typeof tso === 'number' && tso > 0 && typeof tsn === 'number' && tso < tsn - 0.5)) };
+  const ohs = ohList.filter(o => o.kind === 'Overhaul'); const ohN = ohCarry ? Math.max(ohCarry.n, ohs.filter(o => o.d <= ohCarry.d).length) + ohs.filter(o => o.d > ohCarry.d).length : ohs.length;
+  return { rows, on, now, tsn, tso, lastOH, ohPrev, ohImp, ohList, ohN, ohCarry, ohBase: !!(lastOH || ohPrev || (typeof tso === 'number' && tso > 0 && typeof tsn === 'number' && tso < tsn - 0.5)) };
 }
 const keyOf = c => Object.keys(COMP).find(k => COMP[k] === c);
 
@@ -1594,8 +1604,8 @@ function renderComp() {
   const base = n ? (r.ohBase ? n.tso : n.tsn) : null;
   const rem = typeof base === 'number' ? limH - base : null;
   let cal = '';
-  if (c.ohY && r.lastOH) { const [y, m, d] = r.lastOH.split('-').map(Number); const due = `${y + c.ohY}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; const days = Math.round((new Date(due) - new Date('2026-11-26')) / 864e5); cal = `<div class="k"><span>ครบตามปฏิทิน (${c.ohY} ปี)</span><b class="${days < 0 ? 'tcrit' : ''}">${fmtD(due)}</b><small>${days < 0 ? `เลยกำหนด ${-days} วัน` : `อีก ${days} วัน`}</small></div>`; }
-  else if (c.ohY) { const st = [...c.ev].filter(e => !e.void).sort((p, q) => p.d.localeCompare(q.d)).find(e => e.t === 'ติดตั้ง'); if (st) { const [y, m, d] = st.d.split('-').map(Number); const due = `${y + c.ohY}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; const days = Math.round((new Date(due) - new Date('2026-11-26')) / 864e5); cal = `<div class="k"><span>ครบตามปฏิทิน (${c.ohY} ปี)</span><b>${fmtD(due)}</b><small>อีก ${days} วัน</small></div>`; } }
+  if (c.ohY && r.lastOH) { const [y, m, d] = r.lastOH.split('-').map(Number); const due = `${y + c.ohY}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; const days = Math.round((new Date(due) - new Date(todayIso())) / 864e5); const im = r.ohImp && r.ohImp.to === r.lastOH; cal = `<div class="k"><span>ครบตามปฏิทิน (${c.ohY} ปี)${im ? ' · ไม่เกิน' : ''}</span><b class="${days < 0 ? 'tcrit' : im ? 'twarn' : ''}">${fmtD(due)}</b><small>${days < 0 ? `เลยกำหนด ${-days} วัน` : `อีก ${days} วัน`}${im ? ` · ไม่พบรายการ Overhaul ในสมุด ระบบนับจากวันติดตั้งหลัง OH (${fmtD(r.ohImp.to)}) วัน OH จริงอยู่ระหว่าง ${fmtD(r.ohImp.from)} – ${fmtD(r.ohImp.to)}` : ''}</small></div>`; }
+  else if (c.ohY) { const st = [...c.ev].filter(e => !e.void).sort((p, q) => p.d.localeCompare(q.d)).find(e => e.t === 'ติดตั้ง'); if (st) { const [y, m, d] = st.d.split('-').map(Number); const due = `${y + c.ohY}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; const days = Math.round((new Date(due) - new Date(todayIso())) / 864e5); cal = `<div class="k"><span>ครบตามปฏิทิน (${c.ohY} ปี)</span><b class="${days < 0 ? 'tcrit' : ''}">${fmtD(due)}</b><small>${days < 0 ? `เลยกำหนด ${-days} วัน` : `อีก ${days} วัน`} · นับจากติดตั้งครั้งแรก (ยังไม่พบ Overhaul)</small></div>`; } }
   if (!cal && c.sheet && c.sheet.due) { const dd = isoFrom(c.sheet.due); if (dd) { const days = Math.round((new Date(dd) - new Date()) / 864e5); cal = `<div class="k"><span>ครบกำหนด Overhaul</span><b class="${days < 0 ? 'tcrit' : days < 90 ? 'twarn' : ''}">${fmtD(dd)}</b><small>${days < 0 ? `เลยกำหนด ${-days} วัน` : `อีก ${days} วัน`} · คำนวณจากสมุดประวัติ</small></div>`; } }
   const flags = r.rows.reduce((s, x) => s + x.f.filter(f => f[0] !== 'info').length, 0);
   $('#comp').innerHTML = `<div class="chead"><img src="${IMG[c.kind === 'eng' ? 'engine' : 'prop'] || ''}"><div><div class="sub">${c.kind === 'eng' ? 'สมุดประวัติเครื่องยนต์' : 'สมุดประวัติใบพัด'}</div><h2>${esc(c.sn)} <span>${esc(c.model)}</span></h2>
@@ -1609,6 +1619,9 @@ function renderComp() {
       return `<div class="k"><span>TSN ปัจจุบัน</span><b>${k1[0]}</b><small>${k1[1]}</small></div><div class="k"><span>TSO ปัจจุบัน</span><b>${k2[0]}</b><small>${k2[1]}</small></div>
       <div class="k"><span>คงเหลือถึง Overhaul</span><b class="${remTxt[1] ? 'twarn' : ''}">${remTxt[0]}</b><small>${c.ohH ? 'รอบ ' + c.ohH.toLocaleString() + ' ชม.' : ''}${c.kind === 'eng' ? ` · HSI คงเหลือ ${typeof base === 'number' && c.hsiH ? (c.hsiH - base < 0 ? 'ผ่านแล้ว' : fmtH(c.hsiH - base, u)) : sh.hsiRem || '–'}` : ''}${rem === null && sh.ohRem ? ' · ' + src : ''}</small></div>`; })()}
     ${cal}
+    ${(() => { const L = r.ohList || [], extra = r.ohCarry ? Math.max(0, r.ohCarry.n - L.filter(o => o.kind === 'Overhaul' && o.d <= r.ohCarry.d).length) : 0;
+      if (!L.length && !extra) return `<div class="k ohk"><span>Overhaul แล้ว</span><b>0 ครั้ง</b><small>${c.ev.filter(e => !e.void).length ? 'สมุดยังไม่มีรายการ Overhaul' : 'รอบันทึกสมุด'}</small></div>`;
+      return `<div class="k ohk"><span>Overhaul แล้ว</span><b>${r.ohN} ครั้ง</b><ol class="ohl">${extra ? `<li><span class="sub">ก่อนยอดยกมา ${fmtD(r.ohCarry.d)}: ${extra} ครั้ง (ไม่ทราบวันที่)</span></li>` : ''}${L.map(o => `<li><b>${fmtD(o.d)}</b> ${o.kind === 'HSI' ? '<span class="pill info">HSI</span> ' : ''}${o.imp ? `<span class="sub">${typeof o.tsn === 'number' ? 'ที่ TSN ' + fmtH(o.tsn, u) + ' · ' : ''}ไม่มีรายการ OH ในสมุด ใช้วันติดตั้งกลับ (OH จริงช่วง ${fmtD(o.from)} – ${fmtD(o.d)})</span>` : `<span class="sub">${typeof o.tsn === 'number' ? 'ที่ TSN ' + fmtH(o.tsn, u) : ''}${o.shop ? ' · ' + esc(o.shop) : ''}</span>`}</li>`).join('')}</ol></div>`; })()}
    </div>
    ${n && n.dly ? `<div class="calc">ชั่วโมงปัจจุบันคำนวณเอง: ชม.อากาศยาน บ.${n.ac} จากรายงานประจำวัน ${fmtD(n.dly.d)} = <b>${fmtH(n.dly.h, u)}</b> − ${r.on.open ? 'ตอนยอดยกมา ' + fmtD(r.on.anchor) : 'ตอนติดตั้ง'} <b>${fmtH(r.on.act, u)}</b> = บินไป <b>${fmtH(n.dh, u)}</b> ชม. ไม่ต้องแก้ตัวเลขในชีตเอง${DAILY_COMP[cur] && typeof n.tsn === 'number' ? `<br>เทียบกับรายงานประจำวันช่อง ${DAILY_COMP[cur].col} = <b>${fmtH(DAILY_COMP[cur].h, u)}</b> ต่างกัน ${fmtH(DAILY_COMP[cur].h - n.tsn, u)} ชม. (อาจมาจาก ground run / ทดสอบเครื่อง)` : ''}</div>` : ''}${dashComp(c, r)}`;
   $('#hist').innerHTML = !r.rows.length ? '<p class="hint">ยังไม่มีรายการในสมุดเล่มนี้</p>' : `<table class="t"><thead><tr><th>วันที่</th><th>รายการ</th><th>อากาศยาน</th><th class="n">A/C time</th><th class="n">L/D</th><th class="n">TSN</th><th class="n">TSO</th><th>รายละเอียด</th><th>ผู้ลงนาม</th></tr></thead><tbody>${r.rows.map(x => {
@@ -2182,7 +2195,7 @@ return {
       if (c.ohY) { let ref = r.lastOH; let due = null;
         if (ref) { const [y, m, d] = ref.split('-').map(Number); due = new Date(y + c.ohY, m - 1, d); }
         else if (c.sheet && c.sheet.due) { const iso = isoFrom(c.sheet.due); if (iso) { due = new Date(iso); const [y, m, d] = iso.split('-').map(Number); ref = `${y - c.ohY}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; } }
-        if (due) o.cal = { due, ref, days: Math.round((due - today) / 864e5), int: c.ohY * 365 }; }
+        if (due) o.cal = { due, ref, y: c.ohY, imp: !!(r.ohImp && r.ohImp.to === r.lastOH), days: Math.round((due - today) / 864e5), int: c.ohY * 365 }; }
       out.push(o); }
     return out.sort((a, b) => (a.kind > b.kind ? 1 : -1) || (a.pos > b.pos ? 1 : -1)); },
   live(sn) { load(); const c = COMP[normSN(sn)]; if (!c || c.kind === 'ac') return null; const r = replay(c), n = r.now; if (!n || typeof n.tsn !== 'number') return null; const base = r.ohBase ? n.tso : n.tsn; if (typeof base !== 'number') return null; const hsi = c.hsiH ? c.hsiH - base : null; return { tsn: n.tsn, tso: typeof n.tso === 'number' ? n.tso : null, oh: c.ohH - base, hsi: hsi !== null && hsi >= 0 ? hsi : null, hsiPassed: hsi !== null && hsi < 0, asOf: n.dly ? n.dly.d : null }; },
@@ -2514,13 +2527,18 @@ return {
     for (let i = 0; i < n; i++) {
       const P = pos[i], tag = n === 1 ? '' : ` No.${i + 1} · ${P}`;
       const pr = comps.find(c => c.kind === 'prop' && (n === 1 || c.pos === P));
-      if (pr && pr.oh) { const calOver = pr.cal && pr.cal.days < 0, pct = pr.oh.used / pr.oh.int * 100;
-        out.push({ slot: 'PROP' + tag, title: pr.sn, sub: pr.model, used: 'TSO ' + nf(pr.oh.used, 1) + ' / ' + nf(pr.oh.int), rem: calOver ? 'เลย ' + nf(-pr.cal.days) + ' วัน' : 'เหลือ ' + nf(pr.oh.rem, 1), pct: calOver ? 100 : pct, sev: sevOf(pct, pr.oh.rem, calOver), note: calOver ? 'ครบตามปฏิทินในสมุดแล้ว' : 'จากสมุดประวัติใบพัด', sn: pr.sn });
+      if (pr && pr.oh) { const cd = pr.cal, calOver = cd && cd.days < 0, pctH = pr.oh.used / pr.oh.int * 100, pctD = cd ? Math.max(0, 100 - cd.days / cd.int * 100) : 0, pct = Math.max(pctH, pctD);
+        const sevH = sevOf(pctH, pr.oh.rem), sevD = !cd ? 'ok' : cd.days < 0 ? 'over' : cd.days <= 30 ? 'crit' : cd.days <= 180 ? 'warn' : 'ok', RK = { ok: 0, warn: 1, crit: 2, over: 3 };
+        const dueTxt = cd ? cd.due.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '';
+        const daysFirst = cd && (calOver || cd.days / 365 * 400 < pr.oh.rem); // ประมาณ 400 ชม./ปี ถ้าวันครบก่อนชั่วโมงให้แสดงวันเป็นหลัก
+        out.push({ slot: 'PROP' + tag, title: pr.sn, sub: pr.model, used: 'TSO ' + nf(pr.oh.used, 1) + ' / ' + nf(pr.oh.int), rem: calOver ? 'เลย ' + nf(-cd.days) + ' วัน' : daysFirst ? 'เหลือ ' + nf(cd.days) + ' วัน' : 'เหลือ ' + nf(pr.oh.rem, 1),
+          cal: cd ? (calOver ? `ครบตามปฏิทินแล้ว ${dueTxt} (เลย ${nf(-cd.days)} วัน)` : `ตามปฏิทิน: เหลือ ${nf(cd.days)} วัน · ครบ${cd.imp ? 'ไม่เกิน' : ''} ${dueTxt}`) + (daysFirst && !calOver ? ` · ชั่วโมงเหลือ ${nf(pr.oh.rem, 1)}` : '') : '',
+          pct: calOver ? 100 : pct, sev: RK[sevD] > RK[sevH] ? sevD : sevH, note: calOver ? 'ครบตามปฏิทินก่อนชั่วโมง' : cd && cd.imp ? 'สมุดไม่มีวัน Overhaul · ใช้วันติดตั้งหลัง OH' : 'จากสมุดประวัติใบพัด', sn: pr.sn, kind: 'prop' });
       } else out.push({ slot: 'PROP' + tag, title: spec.prop || PROPS[key] || 'ใบพัด', sub: 'ยังไม่ลงสมุด', used: '–', rem: '–', pct: 0, sev: 'none', note: 'ลงสมุดใบพัดแล้วจะคำนวณให้' });
       const en = comps.find(c => c.kind === 'eng' && (n === 1 || c.pos === P));
       const ek = typeof bgEngKey === 'function' ? bgEngKey(spec.eng || a.type) : null, E = ek && BG_ENG[ek];
       if (en && en.oh) { const pct = en.oh.used / en.oh.int * 100;
-        out.push({ slot: 'ENGINE' + tag, title: en.model || ek || 'เครื่องยนต์', sub: 'S/N ' + en.sn, used: nf(en.oh.used, 1) + ' / ' + nf(en.oh.int), rem: 'เหลือ ' + nf(en.oh.rem, 1), pct, sev: sevOf(pct, en.oh.rem), note: 'จากสมุดประวัติเครื่องยนต์', sn: en.sn });
+        out.push({ slot: 'ENGINE' + tag, title: en.model || ek || 'เครื่องยนต์', sub: 'S/N ' + en.sn, used: nf(en.oh.used, 1) + ' / ' + nf(en.oh.int), rem: 'เหลือ ' + nf(en.oh.rem, 1), pct, sev: sevOf(pct, en.oh.rem), note: 'จากสมุดประวัติเครื่องยนต์', sn: en.sn, kind: 'eng' });
       } else { const h = i === 0 ? a.e1 : a.e2;
         if (E && typeof h === 'number') { const pct = h / E.tbo * 100, rem = E.tbo - h, hsiRem = E.hsi - (h % E.tbo);
           out.push({ slot: 'ENGINE' + tag, title: ek, sub: 'S/N ยังไม่ลงสมุด', used: nf(h, 1) + ' / ' + nf(E.tbo), rem: 'เหลือ ' + nf(rem, rem < 100 ? 1 : 0), pct, sev: sevOf(pct, rem), note: 'ชม.จากรายงานประจำวัน' + (hsiRem > 0 && hsiRem < E.hsi ? ' · HSI เหลือ ' + nf(hsiRem) : '') });
@@ -2549,10 +2567,10 @@ return {
     else { cur.s0 = 'animation-duration:' + dur(items[0]) + 's'; if (items[2]) cur.s1 = 'animation-duration:' + dur(items[2]) + 's'; }
     const svg = SVG[key].replace(/\{\{cur\.(\w+)\}\}/g, (m, x) => cur[x] ?? '');
     const list = items.map((c, i) => { const col = C[c.sev];
-      return `<div class="pf-it" style="animation-delay:${.25 + .08 * i}s"><div class="pf-r1"><span><i class="pf-n">${i + 1}</i><span class="pf-slot">${H(c.slot)}</span></span><span class="pf-bd" style="background:${col}">${L[c.sev]}</span></div>
+      return `<div class="pf-it${c.sn ? ' pf-lnk' : ''}" ${c.sn ? `data-comp="${c.kind}" data-sn="${H(c.sn)}" title="เปิดข้อมูล${c.kind === 'eng' ? 'เครื่องยนต์' : 'ใบพัด'} ${H(c.sn)}"` : ''} style="animation-delay:${.25 + .08 * i}s"><div class="pf-r1"><span><i class="pf-n">${i + 1}</i><span class="pf-slot">${H(c.slot)}</span></span><span class="pf-bd" style="background:${col}">${L[c.sev]}</span></div>
         <b class="pf-ti">${H(c.title)}</b><span class="pf-sb">${H(c.sub)}</span>
         <span class="pf-tr"><i style="width:${c.sev === 'none' ? 0 : Math.max(3, Math.min(100, c.pct))}%;background:${col};animation-delay:${.35 + .1 * i}s"></i></span>
-        <div class="pf-r2"><span>${H(c.used)}</span><b style="color:${col}">${H(c.rem)}</b></div><span class="pf-nt">${H(c.note)}</span></div>`; }).join('');
+        <div class="pf-r2"><span>${H(c.used)}</span><b style="color:${col}">${H(c.rem)}</b></div>${c.cal ? `<span class="pf-cal">${H(c.cal)}</span>` : ''}<span class="pf-nt">${H(c.note)}</span>${c.sn ? `<span class="pf-go">ดูข้อมูล${c.kind === 'eng' ? 'เครื่องยนต์' : 'ใบพัด'} ›</span>` : ''}</div>`; }).join('');
     return `<div class="pf"><div class="pf-draw-w"><svg viewBox="0 0 800 720" role="img" aria-label="แบบแปลนมุมบนของ ${H((a.prefix || '') + a.id)} แสดงตำแหน่งเครื่องยนต์และใบพัด"><defs><marker id="pfArr${key}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9Z" fill="#BFDBFE"/></marker></defs>${svg}</svg>
       <div class="pf-cap">${H(k[2])}${k[3] ? '' : ''} · หมายเลขในแบบตรงกับรายการด้านขวา</div></div>
       <div class="pf-side"><div class="pf-hd">เครื่องยนต์และใบพัดที่ติดตั้งอยู่</div>${list}</div></div>`;
@@ -6708,6 +6726,7 @@ window.Viewer3D.supported=()=>{try{const c=document.createElement('canvas');retu
 .p3-tools button.on{background:#F1F5F9;color:var(--primary,#16A34A);font-weight:600}
 .p3-cap{position:absolute;left:50%;transform:translateX(-50%);top:4px;font-size:12px;color:var(--muted,#94A3B8);z-index:2}
 .p3-lst{display:flex;flex-direction:column;gap:0;align-self:center}
+.p3-cal,.pf-cal{display:block;font-size:12px;margin-top:3px;color:#B45309;font-weight:500}.p3-go,.pf-go{display:inline-block;margin-top:5px;font-size:12px;font-weight:600;color:#2563EB;cursor:pointer}.p3-go:hover,.pf-go:hover{text-decoration:underline}.pf-lnk{cursor:pointer}.pf-lnk:hover{outline:1px solid rgba(147,197,253,.6)}
 .p3-it{all:unset;box-sizing:border-box;display:block;cursor:pointer;border-left:3px solid transparent;padding:10px 12px 10px 14px;background:none}.p3-it+.p3-it{box-shadow:inset 0 1px 0 var(--line2,#F1F2F4)}
 .p3-it:hover{background:#F8FAFC}.p3-it.on{border-left-color:var(--c);background:color-mix(in srgb,var(--c) 6%,transparent)}
 .p3-it:focus-visible{outline:2px solid var(--primary,#16A34A);outline-offset:2px}
@@ -6724,7 +6743,7 @@ window.Viewer3D.supported=()=>{try{const c=document.createElement('canvas');retu
   function mark(i) { sel = i; document.querySelectorAll('.p3-it').forEach((b, j) => b.classList.toggle('on', j === i)); }
   window.p3Section = function (id) {
     const P = pfItems(id); if (!P) return pf2D(id);
-    const list = P.items.map((c, i) => `<button class="p3-it" data-p3i="${i}" style="--c:${C[c.sev]}"><span class="p3-r1"><span><span class="p3-n">${i + 1}</span><span class="p3-slot">${H(c.slot)}</span></span><span class="p3-pill" style="background:${BG[c.sev]};color:${FG[c.sev]}">${L[c.sev]}</span></span><span class="p3-ti">${H(c.title)}</span><span class="p3-sb">${H(c.sub)}</span><span class="p3-tr"><i style="width:${c.sev === 'none' ? 0 : Math.max(3, Math.min(100, c.pct))}%;background:${C[c.sev]}"></i></span><span class="p3-r2"><span>${H(c.used)}</span><b style="color:${FG[c.sev]}">${H(c.rem)}</b></span><span class="p3-nt">${H(c.note)}</span></button>`).join('');
+    const list = P.items.map((c, i) => `<button class="p3-it" data-p3i="${i}" style="--c:${C[c.sev]}"><span class="p3-r1"><span><span class="p3-n">${i + 1}</span><span class="p3-slot">${H(c.slot)}</span></span><span class="p3-pill" style="background:${BG[c.sev]};color:${FG[c.sev]}">${L[c.sev]}</span></span><span class="p3-ti">${H(c.title)}</span><span class="p3-sb">${H(c.sub)}</span><span class="p3-tr"><i style="width:${c.sev === 'none' ? 0 : Math.max(3, Math.min(100, c.pct))}%;background:${C[c.sev]}"></i></span><span class="p3-r2"><span>${H(c.used)}</span><b style="color:${FG[c.sev]}">${H(c.rem)}</b></span>${c.cal ? `<span class="p3-cal">${H(c.cal)}</span>` : ''}<span class="p3-nt">${H(c.note)}</span>${c.sn ? `<span class="p3-go" data-comp="${c.kind}" data-sn="${H(c.sn)}" role="link">ดูข้อมูล${c.kind === 'eng' ? 'เครื่องยนต์' : 'ใบพัด'} ›</span>` : ''}</button>`).join('');
     return `<div class="p3"><div class="p3-stage" data-p3="${H(id)}"><div class="p3-cap">${H(P.label)}</div><div class="p3-tools"><button data-p3v="q" class="on">มุมเฉียง</button><button data-p3v="top">ด้านบน</button><button data-p3v="front">ด้านหน้า</button><button data-p3v="side">ด้านข้าง</button><button data-p3t>แต้มสีสถานะ</button></div></div><div class="p3-lst">${list}</div></div>`;
   };
   function mount() {
@@ -6735,6 +6754,7 @@ window.Viewer3D.supported=()=>{try{const c=document.createElement('canvas');retu
   }
   new MutationObserver(() => { if (document.querySelector('.p3-stage:not([data-on])')) requestAnimationFrame(mount); }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('click', e => {
+    if (e.target.closest('.p3-go')) return;
     const it = e.target.closest('.p3-it'); if (it && V) { const i = +it.dataset.p3i; V.focus(i); mark(i); return; }
     const vb = e.target.closest('[data-p3v]'); if (vb && V) { V.view(vb.dataset.p3v); vb.parentNode.querySelectorAll('[data-p3v]').forEach(x => x.classList.toggle('on', x === vb)); return; }
     const tb = e.target.closest('[data-p3t]'); if (tb && V) { tb.classList.toggle('on'); V.setTint(tb.classList.contains('on')); }
@@ -7796,7 +7816,7 @@ function componentRow(kind, sn) {
   return rows.slice(1).find(r => clean(r[3]).toLowerCase() === sn.toLowerCase());
 }
 function openComponent(kind, sn) {
-  if (!componentRow(kind, sn)) return;
+  if (!componentRow(kind, sn)) { if (typeof LE !== 'undefined' && LE.count(sn)) { if ($('#detail').open) $('#detail').close(); LE.open(sn); setView('book'); } return; }
   if (state.view !== 'compdetail') state.prevView = state.view;
   state.comp = { kind, sn };
   if ($('#detail').open) $('#detail').close();
