@@ -1227,7 +1227,7 @@ p.ep-n{padding-left:0}
     <div class="mh">รายงาน</div>
     <button type="button" class="mi" data-view="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18v-2H5V3zm4 10h3v5H7zm5-6h3v11h-3zm5 3h3v8h-3z"/></svg><span>ประวัติย้อนหลัง</span></button>
   </nav>
-  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 10/12/2569 19:30</span></div>
+  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 15/12/2569 15:40</span></div>
 </aside>
 <div class="scrim" id="scrim"></div>
 <div class="page">
@@ -7060,14 +7060,30 @@ const sevHrs = h => h === null ? 'mute' : h < 0 ? 'over' : h <= 25 ? 'crit' : h 
 const sevDays = d => d === null ? 'mute' : d < 0 ? 'over' : d <= 30 ? 'crit' : d <= 90 ? 'warn' : 'ok';
 const SEV_RANK = { over: 0, crit: 1, warn: 2, ok: 3, mute: 4 };
 const SEV_LABEL = { over: 'Overdue', crit: 'Critical', warn: 'Watch', ok: 'Normal', mute: '–' };
+const DUE_LC = new Map(); // แคชผลจากสมุดประวัติระหว่างการวาดหน้าแต่ละรอบ
 function dueItems(fleet) {
   const items = [];
   for (const a of fleet) {
     if (a.status === 'retire') continue;
     if (a.check.rem !== null) items.push({ a, what: a.check.label, comp: 'อากาศยาน', rem: a.check.rem, unit: 'h', dec: a.dec, sev: sevHrs(a.check.rem), at: a.check.at !== null ? 'ครบที่ ' + fmtH(a.check.at, a.dec) + ' ชม.' : '' });
+    // ใช้ชั่วโมง/วันคงเหลือชุดเดียวกับหน้ารายละเอียด (สมุดประวัติ + รายงานประจำวัน) ก่อน ชิ้นที่ยังไม่ลงสมุดจึงใช้ค่าจากแท็บเครื่องยนต์/ใบพัด
+    let lc = DUE_LC.get(a.id); if (!lc) { try { lc = (typeof LE !== 'undefined' && LE.acMaint) ? (LE.acMaint(a.id) || []) : []; } catch (err) { lc = []; } DUE_LC.set(a.id, lc); if (!DUE_LC.t) DUE_LC.t = setTimeout(() => { DUE_LC.clear(); DUE_LC.t = 0; }, 1500); }
+    const done = new Set();
+    for (const o of lc) {
+      const asOf = o.now && o.now.asOf ? ` · ชม. ณ ${fmtD(o.now.asOf)}` : '';
+      if (o.kind === 'eng') {
+        const hsiOk = o.hsi && o.hsi.rem >= 0, useHsi = hsiOk && (!o.oh || o.hsi.rem < o.oh.rem), x = useHsi ? o.hsi : o.oh;
+        if (!x) continue; done.add(o.sn);
+        items.push({ a, what: useHsi ? 'Hot Section (HSI)' : 'Overhaul (TBO)', comp: ('เครื่องยนต์ ' + o.pos).trim(), sn: o.sn, rem: x.rem, unit: 'h', dec: a.dec, sev: sevFrac(x.used / x.int, x.rem), at: o.model + asOf });
+      } else if (o.kind === 'prop') {
+        if (o.cal) { done.add(o.sn); items.push({ a, what: 'Overhaul ใบพัด', comp: ('ใบพัด ' + o.pos).trim(), sn: o.sn, rem: o.cal.days, unit: 'd', sev: sevCal(o.cal.days), at: 'ครบ ' + fmtD(o.cal.due) }); }
+        else if (o.oh) { done.add(o.sn); items.push({ a, what: 'Overhaul ใบพัด', comp: ('ใบพัด ' + o.pos).trim(), sn: o.sn, rem: o.oh.rem, unit: 'h', dec: a.dec, sev: sevFrac(o.oh.used / o.oh.int, o.oh.rem), at: o.model + asOf }); }
+      }
+    }
     const c = MODEL.comp[a.id]; if (!c) continue;
-    for (const e of c.engines) if (e.valid) items.push({ a, what: e.nextType === 'HSI' ? 'Hot Section (HSI)' : 'Overhaul (TBO)', comp: ('เครื่องยนต์ ' + e.pos).trim(), sn: e.sn, rem: e.nextRem, unit: 'h', dec: a.dec, sev: sevHrs(e.nextRem), at: e.model + (e.asOf ? ` · ข้อมูล ณ ${e.asOf}` : '') });
-    for (const p of c.props) { const days = daysTo(p.dueD); if (days === null) continue; items.push({ a, what: 'Overhaul ใบพัด', comp: ('ใบพัด ' + p.pos).trim(), sn: p.sn, rem: days, unit: 'd', sev: sevDays(days), at: 'ครบ ' + fmtD(p.dueD) }); }
+    const same = sn => done.has(sn) || [...done].some(s => String(s).replace(/[\s-]/g, '').toUpperCase() === String(sn).replace(/[\s-]/g, '').toUpperCase());
+    for (const e of c.engines) if (e.valid && !same(e.sn)) items.push({ a, what: e.nextType === 'HSI' ? 'Hot Section (HSI)' : 'Overhaul (TBO)', comp: ('เครื่องยนต์ ' + e.pos).trim(), sn: e.sn, rem: e.nextRem, unit: 'h', dec: a.dec, sev: sevHrs(e.nextRem), at: e.model + (e.asOf ? ` · ข้อมูล ณ ${e.asOf}` : '') });
+    for (const p of c.props) { if (same(p.sn)) continue; const days = daysTo(p.dueD); if (days === null) continue; items.push({ a, what: 'Overhaul ใบพัด', comp: ('ใบพัด ' + p.pos).trim(), sn: p.sn, rem: days, unit: 'd', sev: sevDays(days), at: 'ครบ ' + fmtD(p.dueD) }); }
   }
   return items.sort((x, y) => SEV_RANK[x.sev] - SEV_RANK[y.sev] || (x.unit === y.unit ? x.rem - y.rem : x.unit === 'h' ? -1 : 1));
 }
