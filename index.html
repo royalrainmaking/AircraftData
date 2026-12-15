@@ -1227,7 +1227,7 @@ p.ep-n{padding-left:0}
     <div class="mh">รายงาน</div>
     <button type="button" class="mi" data-view="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18v-2H5V3zm4 10h3v5H7zm5-6h3v11h-3zm5 3h3v8h-3z"/></svg><span>ประวัติย้อนหลัง</span></button>
   </nav>
-  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 15/12/2569 15:40</span></div>
+  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 15/12/2569 15:45</span></div>
 </aside>
 <div class="scrim" id="scrim"></div>
 <div class="page">
@@ -7070,7 +7070,8 @@ function dueItems(fleet) {
     let lc = DUE_LC.get(a.id); if (!lc) { try { lc = (typeof LE !== 'undefined' && LE.acMaint) ? (LE.acMaint(a.id) || []) : []; } catch (err) { lc = []; } DUE_LC.set(a.id, lc); if (!DUE_LC.t) DUE_LC.t = setTimeout(() => { DUE_LC.clear(); DUE_LC.t = 0; }, 1500); }
     const done = new Set();
     for (const o of lc) {
-      const asOf = o.now && o.now.asOf ? ` · ชม. ณ ${fmtD(o.now.asOf)}` : '';
+      const ad = o.now && o.now.asOf ? (o.now.asOf instanceof Date ? o.now.asOf : new Date(String(o.now.asOf) + 'T00:00:00')) : null;
+      const asOf = ad && !isNaN(ad) ? ` · ชม. ณ ${fmtD(ad)}` : '';
       if (o.kind === 'eng') {
         const hsiOk = o.hsi && o.hsi.rem >= 0, useHsi = hsiOk && (!o.oh || o.hsi.rem < o.oh.rem), x = useHsi ? o.hsi : o.oh;
         if (!x) continue; done.add(o.sn);
