@@ -5,7 +5,7 @@
  * นำ URL ที่ได้ไปใส่ใน CONFIG.writeUrl ของเว็บ
  *
  * เว็บส่งคำสั่ง 3 แบบ: append (เพิ่มบรรทัด), edit (แก้ไข เก็บค่าเดิมไว้), void (ยกเลิกรายการ ไม่ลบ)
- * ไม่มีการลบแถวใด ๆ
+ * ไม่มีการลบแถวใด ๆ ในสมุดประวัติ · ทะเบียนอากาศยาน/เครื่องยนต์/ใบพัด เพิ่ม แก้ ลบได้ (เก็บค่าเดิมในแท็บประวัติแก้ไขทะเบียน)
  */
 const SHEET = 'สมุดประวัติ';
 const HEAD_ROW = 3;            // แถวหัวตาราง
@@ -23,6 +23,7 @@ function doPost(e) {
     const who = auth(p);
     if (p.action === 'heliImport') return out(heliImport(p, who));
     if (/^reg(Add|Edit|Delete)$/.test(p.action)) return out(regWrite(p, who));
+    if (/^comp(Add|Edit|Delete)$/.test(p.action)) return out(compWrite(p, who));
     const sh = SpreadsheetApp.getActive().getSheetByName(SHEET);
     if (!sh) throw new Error('ไม่พบแท็บ ' + SHEET);
     if (p.action === 'append') return out(append(sh, p, who));
@@ -171,6 +172,42 @@ function regWrite(p, who) {
     if (row[0] !== key && ids.includes(row[0])) throw new Error('มีหมายเลข ' + row[0] + ' ในทะเบียนแล้ว');
     const rg = sh.getRange(r, 1, 1, REG_N); rg.setNumberFormat('@'); rg.setValues([row]);
     log('แก้ไข', old, row); return { ok: true };
+  }
+  sh.deleteRow(r); log('ลบ', old, null); return { ok: true };
+}
+
+/* ===== ทะเบียนเครื่องยนต์ / ใบพัด: เพิ่ม / แก้ไข / ลบ จากเว็บ =====
+ * แท็บ "เครื่องยนต์" (A..N) และ "ใบพัด" (A..I) คอลัมน์ D = S/N (ใช้เป็นคีย์ เทียบแบบไม่สนช่องว่าง/ขีด)
+ * เว็บส่ง cells = { เลขคอลัมน์ (0=A): ค่า } เฉพาะช่องที่ฟอร์มแก้ ช่องอื่น (อากาศยาน ตำแหน่ง TSN TSO ฯลฯ) ไม่แตะ
+ * ทุกการเปลี่ยนแปลงเก็บค่าเดิมไว้ในแท็บ "ประวัติแก้ไขทะเบียน" */
+function compWrite(p, who) {
+  const kind = p.kind === 'prop' ? 'prop' : 'eng', name = kind === 'eng' ? 'เครื่องยนต์' : 'ใบพัด', N = kind === 'eng' ? 14 : 9;
+  const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(name); if (!sh) throw new Error('ไม่พบแท็บ ' + name);
+  let lg = ss.getSheetByName(REG_LOG);
+  if (!lg) { lg = ss.insertSheet(REG_LOG); lg.getRange(1, 1, 1, 6).setValues([['เวลา', 'ผู้แก้ไข', 'การกระทำ', 'หมายเลข', 'ค่าเดิม', 'ค่าใหม่']]).setFontWeight('bold'); lg.setFrozenRows(1); }
+  if (sh.getMaxColumns() < N) sh.insertColumnsAfter(sh.getMaxColumns(), N - sh.getMaxColumns());
+  const key = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const top = sh.getRange(1, 4, Math.min(5, Math.max(1, sh.getLastRow())), 1).getDisplayValues().map(r => r[0].trim());
+  const head = Math.max(1, top.indexOf('S/N') + 1);                  // แถวหัวตาราง (ปกติแถว 1)
+  const n = Math.max(0, sh.getLastRow() - head);
+  const sns = n ? sh.getRange(head + 1, 4, n, 1).getDisplayValues().map(r => key(r[0])) : [];
+  const cells = p.cells || {}; const id = String(p.id || '').trim();
+  const sn = String(cells[3] == null ? id : cells[3]).trim();
+  const log = (act, oldV, newV) => lg.appendRow([now_(), who, act + name, sn || id, oldV ? JSON.stringify(oldV) : '', newV ? JSON.stringify(newV) : '']);
+  const put = (r, base) => { const row = base.slice(0, N); while (row.length < N) row.push('');
+    Object.keys(cells).forEach(c => { const i = +c; if (i >= 2 && i < N) row[i] = cells[c] == null ? '' : String(cells[c]).trim(); });
+    const rg = sh.getRange(r, 1, 1, N); rg.setNumberFormat('@'); rg.setValues([row]); return row; };
+  const i = sns.indexOf(key(id));
+  if (p.action === 'compAdd' || (p.action === 'compEdit' && i < 0)) {      // แก้ชิ้นที่ยังมีแค่ในไฟล์รายงานเดิม = เพิ่มเข้าทะเบียนใหม่
+    if (!key(sn)) throw new Error('กรุณาระบุ S/N');
+    if (sns.includes(key(sn))) throw new Error('มี S/N ' + sn + ' ในแท็บ ' + name + ' แล้ว');
+    const row = put(sh.getLastRow() + 1, []); log('เพิ่ม', null, row); return { ok: true };
+  }
+  if (i < 0) throw new Error('S/N ' + id + ' ไม่อยู่ในแท็บ ' + name + ' ของไฟล์ข้อมูลหลัก (มีเฉพาะในไฟล์รายงานประจำวันเดิม จึงลบจากที่นี่ไม่ได้)');
+  const r = head + 1 + i, old = sh.getRange(r, 1, 1, N).getDisplayValues()[0];
+  if (p.action === 'compEdit') {
+    if (key(sn) !== key(id) && sns.includes(key(sn))) throw new Error('มี S/N ' + sn + ' ในแท็บ ' + name + ' แล้ว');
+    const row = put(r, old); log('แก้ไข', old, row); return { ok: true };
   }
   sh.deleteRow(r); log('ลบ', old, null); return { ok: true };
 }

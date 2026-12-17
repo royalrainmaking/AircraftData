@@ -1143,6 +1143,7 @@ p.ep-n{padding-left:0}
 @media (max-width:700px){#v-fleet table.t td.fl{display:flex;gap:10px;align-items:center}}
 
 .ag-t td.fl{min-width:230px}.ag-t td:last-child .btn-t{white-space:nowrap}.ag-t .ag-c{min-width:190px}.ag-t .ag-c .meter{display:block;width:100%;margin-top:5px}.ag-t tr.ag-gone td{opacity:.55}.ag-t .rmk{max-width:200px}.ag-t .ag-sm{font-size:12.5px;max-width:190px;overflow-wrap:anywhere;word-break:break-word}.ag-t tr.ag-grp td{background:#F4F5FA;padding-top:10px;padding-bottom:8px}.ag-t tr.ag-grp:hover td{background:#F4F5FA}
+.cp-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.cp-bar .btn-p{white-space:nowrap}.ag-dlg label[hidden]{display:none}[data-cpedit]{white-space:nowrap}.cp-hint{grid-column:1/-1;font-size:12px;color:#8592a3;margin:0}
 .ag-dlg{border:0;border-radius:14px;padding:0;width:min(720px,94vw);box-shadow:0 20px 60px -10px rgba(30,40,60,.35)}.ag-dlg::backdrop{background:rgba(67,89,113,.45)}.ag-dlg form{padding:20px 22px}.ag-dh{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.ag-dh h2{margin:0;font-size:18px}.ag-grid,.ag-who{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 12px}.ag-who{grid-template-columns:1fr 1fr;margin-top:14px;padding-top:12px;border-top:1px solid #E6E8F0}.ag-dlg label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:#566a7f}.ag-dlg label.w2{grid-column:span 2}.ag-dlg input,.ag-dlg select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid #D9DEE7;border-radius:8px;color:#1f2937;background:#fff;width:100%;box-sizing:border-box}.ag-dlg input:focus,.ag-dlg select:focus{outline:2px solid #16A34A33;border-color:#16A34A}.ag-act{display:flex;gap:8px;align-items:center;margin-top:16px}.ag-act span{flex:1}.ag-del{color:#B42318;border-color:#F3C1BC}.ag-msg{min-height:18px;margin:10px 0 0;font-size:13px;color:#566a7f}.ag-msg.err{color:#B42318}@media(max-width:640px){.ag-grid{grid-template-columns:1fr 1fr}.ag-dlg label.w2{grid-column:span 2}}
 .adna{margin-top:12px}.adna>summary{cursor:pointer;font-weight:600;color:#566a7f;padding:6px 0}.adr.na{opacity:.75}
 
@@ -1228,7 +1229,7 @@ p.ep-n{padding-left:0}
     <div class="mh">รายงาน</div>
     <button type="button" class="mi" data-view="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18v-2H5V3zm4 10h3v5H7zm5-6h3v11h-3zm5 3h3v8h-3z"/></svg><span>ประวัติย้อนหลัง</span></button>
   </nav>
-  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 15/12/2569 15:50</span></div>
+  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 17/12/2569 11:00</span></div>
 </aside>
 <div class="scrim" id="scrim"></div>
 <div class="page">
@@ -1361,6 +1362,7 @@ p.ep-n{padding-left:0}
     <div class="card"><h2>ความเคลื่อนไหวรายวัน</h2><div id="feed"></div></div>
   </section>
   <section class="view" id="v-engines" hidden>
+    <div class="cp-bar"><span class="sub">ทะเบียนเครื่องยนต์ · ติดตั้งที่ลำไหน ระบบดูจากสมุดประวัติ</span><button type="button" class="btn-p" data-cpadd="eng">+ เพิ่มเครื่องยนต์</button></div>
     <div class="stats4" id="eStats"></div>
     <div class="grid r3l">
       <div class="card"><div class="ch2"><div><h2>สถานะเครื่องยนต์</h2><p class="sub">ทั้งหมดในทะเบียน</p></div></div><div id="eDonut"></div></div>
@@ -1373,6 +1375,7 @@ p.ep-n{padding-left:0}
       <div class="tw"><table class="t clist"><thead id="eHead"></thead><tbody id="eBody"></tbody></table></div></div>
   </section>
   <section class="view" id="v-props" hidden>
+    <div class="cp-bar"><span class="sub">ทะเบียนใบพัด · ติดตั้งที่ลำไหน ระบบดูจากสมุดประวัติ</span><button type="button" class="btn-p" data-cpadd="prop">+ เพิ่มใบพัด</button></div>
     <div class="stats4" id="pStats"></div>
     <div class="grid r3l">
       <div class="card"><div class="ch2"><div><h2>สถานะใบพัด</h2><p class="sub">ทั้งหมดในทะเบียน</p></div></div><div id="pDonut"></div></div>
@@ -1445,6 +1448,21 @@ p.ep-n{padding-left:0}
 <p class="ag-msg" id="agMsg"></p>
 <div class="ag-act"><button type="button" class="btn-o ag-del" data-agx="del" id="agDel">ลบลำนี้ออกจากทะเบียน</button><span></span><button type="button" class="btn-t" data-agx="close">ยกเลิก</button><button type="submit" class="btn-p" id="agSave">บันทึก</button></div>
 <datalist id="agModels"></datalist><datalist id="agBases"></datalist></form></dialog>
+<dialog id="cpDlg" class="ag-dlg" aria-labelledby="cpDlgT"><form method="dialog" id="cpForm"><div class="ag-dh"><h2 id="cpDlgT">เพิ่มเครื่องยนต์</h2><button type="button" class="btn-t" data-cpx="close">ปิด</button></div>
+<div class="ag-grid">
+<label class="w2">แบบ *<input name="c2" required list="cpModels" placeholder="เช่น PT6A-114A"></label>
+<label class="w2">S/N *<input name="c3" required placeholder="เช่น PCE-17389"></label>
+<label>สถานะ<select name="c4"></select></label>
+<label id="cpL5">รอบ Overhaul (ชม.)<input name="c5"></label>
+<label id="cpL6">Overhaul แล้ว (ครั้ง)<input name="c6"></label>
+<label id="cpL7">ครบกำหนด Overhaul<input name="c7" placeholder="วว/ดด/ปปปป (พ.ศ.)"></label>
+<label class="w2" id="cpLn">หมายเหตุ<input name="cn"></label>
+<p class="cp-hint" id="cpHint"></p>
+</div>
+<div class="ag-who"><label>ชื่อผู้แก้ไข *<input name="who" required></label><label>PIN<input name="pin" type="password" autocomplete="off"></label></div>
+<p class="ag-msg" id="cpMsg"></p>
+<div class="ag-act"><button type="button" class="btn-o ag-del" data-cpx="del" id="cpDel">ลบออกจากทะเบียน</button><span></span><button type="button" class="btn-t" data-cpx="close">ยกเลิก</button><button type="submit" class="btn-p" id="cpSave">บันทึก</button></div>
+<datalist id="cpModels"></datalist></form></dialog>
 <dialog id="detail" aria-labelledby="dTitle"><div class="dh"><h2 id="dTitle"></h2><button id="dClose" type="button">ปิด</button></div><div id="dBody"></div></dialog>
 
 <script>
@@ -7029,7 +7047,7 @@ function mergeCompTab(nw, old) {
   const k = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); const om = new Map(old.slice(1).map(r => [k(r[3]), r]));
   const seen = new Set(); const out = [nw[0]];
   for (const r of nw.slice(1)) { const key = k(r[3]); seen.add(key); const o = om.get(key); const noBook = !clean(r[4]) || clean(r[4]) === 'ยังไม่มีในสมุด';
-    if (o && noBook) out.push(unpair(o, r.length)); else out.push(r); }
+    if (o && noBook) { const m = unpair(o, r.length); for (let i = 2; i < r.length; i++) if (i !== 4 && clean(r[i])) m[i] = r[i]; out.push(m); } else out.push(r); }
   for (const r of old.slice(1)) if (!seen.has(k(r[3]))) out.push(unpair(r, r.length));
   return out;
 }
@@ -7521,6 +7539,64 @@ async function agSend(action) {
   finally { $('#agSave').disabled = false; }
 }
 
+// ---------- ทะเบียนเครื่องยนต์ / ใบพัด: เพิ่ม / แก้ไข / ลบ (ผ่าน Apps Script แท็บ "เครื่องยนต์" "ใบพัด") ----------
+// เก็บเฉพาะข้อมูลประจำชิ้น (แบบ S/N สถานะ รอบ Overhaul หมายเหตุ) ส่วนติดตั้งที่ลำไหน ระบบดูจากสมุดประวัติเท่านั้น
+const CPE = { kind: 'eng', edit: null, delArm: false };
+const CPCOL = { eng: { n: 14, note: 13, f: [2, 3, 4, 5, 6] }, prop: { n: 9, note: 8, f: [2, 3, 4, 5, 6, 7] } };
+const cpKey = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const cpRows = kind => (kind === 'eng' ? MODEL.eng : MODEL.prop) || [];
+const cpFind = (kind, sn) => cpRows(kind).slice(1).find(r => cpKey(clean(r[3])) === cpKey(sn));
+document.addEventListener('submit', e => { if (e.target.id === 'cpForm') { e.preventDefault(); cpSend(CPE.edit ? 'compEdit' : 'compAdd'); } });
+function cpOpen(kind, sn) {
+  const isE = kind === 'eng', name = isE ? 'เครื่องยนต์' : 'ใบพัด', f = $('#cpForm'), r = sn ? (cpFind(kind, sn) || []) : [];
+  CPE.kind = kind; CPE.edit = sn || null; CPE.delArm = false;
+  const sts = ['ยังไม่มีในสมุด', 'คลัง พร้อมใช้', 'คลัง รอซ่อม/ใช้ไม่ได้', 'ส่งซ่อม', 'ติดตั้ง', 'ตรวจสอบสถานะ', 'จำหน่าย'];
+  const cur = sn ? clean(r[4]) : 'ยังไม่มีในสมุด'; if (cur && !sts.includes(cur)) sts.push(cur);
+  f.elements.c4.innerHTML = sts.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+  $('#cpL5').firstChild.textContent = isE ? 'รอบ Overhaul (ชม.)' : 'รอบ Overhaul';
+  f.elements.c5.placeholder = isE ? 'เช่น 3600' : 'เช่น 3000 FH / 6 Y';
+  $('#cpL6').firstChild.textContent = isE ? 'Overhaul แล้ว (ครั้ง)' : 'วันที่ติดตั้ง/Overhaul ล่าสุด';
+  f.elements.c6.placeholder = isE ? 'เช่น 0 หรือ N/A' : 'วว/ดด/ปปปป (พ.ศ.)';
+  $('#cpL7').hidden = isE;
+  for (const i of [2, 3, 5, 6, 7]) f.elements['c' + i].value = sn ? clean(r[i] ?? '') : '';
+  if (isE) f.elements.c7.value = '';
+  f.elements.c4.value = cur || 'ยังไม่มีในสมุด';
+  f.elements.cn.value = sn ? clean(r[CPCOL[kind].note] ?? '') : '';
+  if (sn && !f.elements.c3.value) f.elements.c3.value = sn;
+  const u = AGLS.get('le_user', {}); f.elements.who.value = u.name || ''; f.elements.pin.value = u.pin || '';
+  $('#cpModels').innerHTML = [...new Set(cpRows(kind).slice(1).map(x => clean(x[2])).filter(Boolean))].sort().map(m => `<option value="${esc(m)}">`).join('');
+  $('#cpDlgT').textContent = sn ? `แก้ไข${name} ${sn}` : `เพิ่ม${name}ในทะเบียน`;
+  $('#cpHint').textContent = `ติดตั้งที่อากาศยานลำไหน/ตำแหน่งใด ไม่ต้องกรอกที่นี่ ระบบจับคู่จากสมุดประวัติ (บันทึกสมุด → ติดตั้ง) · เพิ่มแล้วไปลงสมุดประวัติของ S/N นี้ต่อได้ที่เมนู บันทึกสมุด`;
+  $('#cpDel').hidden = !sn; $('#cpDel').textContent = `ลบ${name}นี้ออกจากทะเบียน`; $('#cpMsg').textContent = ''; $('#cpMsg').className = 'ag-msg';
+  $('#cpDlg').showModal();
+}
+async function cpSend(action) {
+  const kind = CPE.kind, isE = kind === 'eng', C = CPCOL[kind], f = $('#cpForm'), msg = $('#cpMsg');
+  const err = t => { msg.className = 'ag-msg err'; msg.textContent = t; };
+  const cells = {}; for (const i of C.f) cells[i] = (f.elements['c' + i]?.value || '').trim(); cells[C.note] = f.elements.cn.value.trim();
+  const who = f.elements.who.value.trim(), pin = f.elements.pin.value.trim();
+  if (!who) { err('กรุณาระบุชื่อผู้แก้ไข'); f.elements.who.focus(); return; }
+  if (action !== 'compDelete') {
+    if (!cells[3]) { err('กรุณาระบุ S/N'); return; }
+    if (!cells[2]) { err('กรุณาระบุแบบ' + (isE ? 'เครื่องยนต์' : 'ใบพัด')); return; }
+    if (cpKey(cells[3]) !== cpKey(CPE.edit || '') && cpFind(kind, cells[3])) { err(`มี S/N ${cells[3]} ในทะเบียนแล้ว`); return; }
+    if (!isE) for (const i of [6, 7]) if (cells[i] && !parseDate(cells[i])) { err('วันที่ต้องเป็น วว/ดด/ปปปป เช่น 18/11/2568'); return; }
+  }
+  if (!CONFIG.writeUrl) { err('ยังไม่ได้ตั้ง URL ของ Apps Script'); return; }
+  AGLS.set('le_user', { ...AGLS.get('le_user', {}), name: who, pin });
+  msg.className = 'ag-msg'; msg.textContent = 'กำลังบันทึกลง Google Sheet…'; $('#cpSave').disabled = true;
+  try {
+    const res = await fetch(CONFIG.writeUrl, { method: 'POST', body: JSON.stringify({ action, kind, id: CPE.edit || cells[3], cells, user: who, pin }) }).then(x => x.json());
+    if (!res.ok) throw new Error(res.error || 'บันทึกไม่สำเร็จ');
+    // ปรับข้อมูลในหน้าทันที ไม่ต้องรอโหลดชีตใหม่
+    const rows = cpRows(kind), old = CPE.edit ? cpFind(kind, CPE.edit) : null;
+    if (action === 'compDelete') { if (old) rows.splice(rows.indexOf(old), 1); }
+    else { const r = old || Array(Math.max(C.n, rows[0]?.length || 0)).fill(''); for (const [i, v] of Object.entries(cells)) r[+i] = v; if (!old) rows.push(r); }
+    LE.invalidate(); $('#cpDlg').close(); fillSearch(); renderCompList(kind);
+  } catch (e) { err(/ไม่รู้จักคำสั่ง/.test(e.message) ? 'Apps Script ยังเป็นเวอร์ชันเก่า: ต้องวาง Code.gs ใหม่แล้ว Deploy อีกครั้ง' : e.message); }
+  finally { $('#cpSave').disabled = false; }
+}
+
 
 // ---------- รายงาน PDF ของอากาศยาน (จัดหน้าเฉพาะสำหรับพิมพ์ 2 หน้า A4) ----------
 function acDownPeriods(id, days = 365) {
@@ -7746,13 +7822,13 @@ function renderCompList(kind) {
   $('#' + p + 'St').innerHTML = [['all', 'ทั้งหมด'], ['ติดตั้ง', 'ติดตั้ง'], ['คลัง พร้อมใช้', 'คลังพร้อมใช้'], ['repair', 'รอซ่อม/ส่งซ่อม']].map(([k, l]) => `<button type="button" data-cst="${kind}|${k}" aria-pressed="${S.st === k}">${l}</button>`).join('');
   const q = S.q.toLowerCase().replace(/\s/g, '');
   const list = rows.filter(o => (S.st === 'all' || (S.st === 'repair' ? ['คลัง รอซ่อม/ใช้ไม่ได้', 'ส่งซ่อม'].includes(o.st) : o.st === S.st)) && (!q || (o.sn + o.model + o.ac + o.note).toLowerCase().replace(/\s/g, '').includes(q)));
-  $('#' + p + 'Head').innerHTML = isE ? '<tr><th>S/N</th><th>แบบ</th><th>ติดตั้งที่</th><th>สถานะ</th><th class="num">TSN</th><th class="num">TSO</th><th class="num">คงเหลือ HSI</th><th class="num">คงเหลือ OH</th><th class="num">สมุด</th></tr>'
-    : '<tr><th>S/N</th><th>แบบ</th><th>ติดตั้งที่</th><th>สถานะ</th><th>รอบ OH</th><th>ติดตั้ง/OH ล่าสุด</th><th>ครบกำหนด</th><th class="num">สมุด</th></tr>';
+  $('#' + p + 'Head').innerHTML = isE ? '<tr><th>S/N</th><th>แบบ</th><th>ติดตั้งที่</th><th>สถานะ</th><th class="num">TSN</th><th class="num">TSO</th><th class="num">คงเหลือ HSI</th><th class="num">คงเหลือ OH</th><th class="num">สมุด</th><th></th></tr>'
+    : '<tr><th>S/N</th><th>แบบ</th><th>ติดตั้งที่</th><th>สถานะ</th><th>รอบ OH</th><th>ติดตั้ง/OH ล่าสุด</th><th>ครบกำหนด</th><th class="num">สมุด</th><th></th></tr>';
   $('#' + p + 'Body').innerHTML = list.map((o, i) => { const cs = cstOf(o.st);
     return `<tr data-comp="${kind}" data-sn="${esc(o.sn)}" tabindex="0" style="--i:${Math.min(i, 20)}"><td class="mono"><b class="snlink">${esc(o.sn)}</b></td><td>${esc(o.model)}</td><td class="mono">${o.ac ? 'บ.' + esc(o.ac) + ' ' + esc(o.pos) : '<span class="sub">–</span>'}</td><td><span class="pill ${cs[1]}">${esc(o.st)}</span></td>` +
       (isE ? `<td class="num mono">${fmtH(o.tsn)}</td><td class="num mono">${fmtH(o.tso)}</td><td class="num mono">${/ผ่าน/.test(o.hsiTxt) ? '<span class="sub">ผ่านแล้ว</span>' : o.hsi !== null ? `<span class="sev ${sevHrs(o.hsi)}">${fmtH(o.hsi)}</span>` : ''}</td><td class="num mono">${o.oh !== null ? `<span class="sev ${sevHrs(o.oh)}">${fmtH(o.oh)}</span>` : ''}</td>`
         : `<td>${esc(o.iv)}</td><td>${esc(o.inst)}</td><td>${o.due ? `<span class="sev ${o.st === 'ติดตั้ง' ? sevDays(o.days) : 'mute'}">${fmtD(o.due)}</span>` : ''}</td>`) +
-      `<td class="num">${o.book ? `<span class="bkn">${o.book}</span>` : '<span class="bk0">–</span>'}</td></tr>`; }).join('') || `<tr><td colspan="9" class="empty">ไม่พบ${name}ตามเงื่อนไข</td></tr>`;
+      `<td class="num">${o.book ? `<span class="bkn">${o.book}</span>` : '<span class="bk0">–</span>'}</td><td><button type="button" class="btn-t sm" data-cpedit="${kind}" data-cpsn="${esc(o.sn)}" title="แก้ไขหรือลบ">✎ แก้ไข</button></td></tr>`; }).join('') || `<tr><td colspan="10" class="empty">ไม่พบ${name}ตามเงื่อนไข</td></tr>`;
   $('#' + p + 'Count').textContent = `${list.length} / ${rows.length} รายการ`;
   const qi = $('#' + p + 'Q'); if (!qi.dataset.b) { qi.dataset.b = 1; qi.addEventListener('input', e => { listState[kind].q = e.target.value; renderCompList(kind); }); }
 }
@@ -8097,6 +8173,9 @@ function bind() {
     const sg = t.closest('#trSeg button'); if (sg) { state.trendN = +sg.dataset.n; $$('#trSeg button').forEach(b => b.classList.toggle('on', b === sg)); $('#ovTrend').innerHTML = trendChart(state.trendN); bindTrend(); return; }
     const go = t.closest('[data-goto]'); if (go) { if (go.dataset.st) state.filterStatus = go.dataset.st; setView(go.dataset.goto); return; }
     if (t.closest('#cdBack')) { setView(state.prevView || 'components'); return; }
+    const cpe = t.closest('[data-cpedit]'); if (cpe) { cpOpen(cpe.dataset.cpedit, cpe.dataset.cpsn); return; }
+    const cpa = t.closest('[data-cpadd]'); if (cpa) { cpOpen(cpa.dataset.cpadd, null); return; }
+    const cpx = t.closest('[data-cpx]'); if (cpx) { if (cpx.dataset.cpx === 'close') $('#cpDlg').close(); else if (!CPE.delArm) { CPE.delArm = true; cpx.textContent = 'กดอีกครั้งเพื่อยืนยันการลบ'; } else cpSend('compDelete'); return; }
     const cm = t.closest('[data-comp]'); if (cm) { openComponent(cm.dataset.comp, cm.dataset.sn); return; }
     const age = t.closest('[data-agedit]'); if (age) { agOpen(age.dataset.agedit); return; }
     if (t.closest('#agAdd')) { agOpen(null); return; }
