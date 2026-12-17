@@ -1229,7 +1229,7 @@ p.ep-n{padding-left:0}
     <div class="mh">รายงาน</div>
     <button type="button" class="mi" data-view="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18v-2H5V3zm4 10h3v5H7zm5-6h3v11h-3zm5 3h3v8h-3z"/></svg><span>ประวัติย้อนหลัง</span></button>
   </nav>
-  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 17/12/2569 11:00</span></div>
+  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 17/12/2569 11:30</span></div>
 </aside>
 <div class="scrim" id="scrim"></div>
 <div class="page">
@@ -2121,7 +2121,9 @@ function load() {
   for (const r of (MODEL.logbook || []).slice(1)) {
     if (!r.some(x => cl(x))) continue; const kind = { ENGINE: 'eng', PROPELLER: 'prop', AIRCRAFT: 'ac' }[cl(r[1]).toUpperCase()]; if (!kind) continue;
     const e = evFromRow(r); if (!e.d) continue;
-    let k = kind === 'ac' ? 'AC' + (acFrom(r[5]) || acFrom(r[6])) : normSN(r[5]); if (!k || k === 'AC') continue;
+    // เครื่องบิน: ใช้หมายเลขในคอลัมน์ G (อากาศยาน) ก่อน S/N เพราะ S/N บางแบบมีเลข 4 หลักอยู่ข้างใน เช่น 408-0052 ของ SkyCourier
+    let k = kind === 'ac' ? 'AC' + (acFrom(r[6]) || acFrom(r[5])) : normSN(r[5]); if (!k || k === 'AC') continue;
+    if (!COMP[k] && kind === 'ac') { const id = k.slice(2); COMP[k] = { book: 'std', kind: 'ac', acid: id, sn: 'บ.' + id, model: cl(r[3]), img: imgKey(cl(r[3])), unit: DAILY[id]?.unit || 'hm', master: [['แบบ', cl(r[3]) || '–'], ['S/N', cl(r[5]) || '–']], src: 'ไฟล์สมุดประวัติ (ยังไม่มีในรายงานประจำวัน)', ev: [] }; }
     if (!COMP[k]) COMP[k] = { book: 'std', kind, sn: cl(r[5]), model: cl(r[3]), unit: 'hm', ohH: kind === 'eng' ? 5000 : 3000, master: [['แบบ', cl(r[3]) || '–']], src: 'ไฟล์สมุดประวัติ', ev: [] };
     if (kind !== 'ac' && !COMP[k].model) COMP[k].model = cl(r[3]);
     COMP[k].ev.push(e);
