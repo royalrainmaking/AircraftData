@@ -1229,7 +1229,7 @@ p.ep-n{padding-left:0}
     <div class="mh">รายงาน</div>
     <button type="button" class="mi" data-view="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18v-2H5V3zm4 10h3v5H7zm5-6h3v11h-3zm5 3h3v8h-3z"/></svg><span>ประวัติย้อนหลัง</span></button>
   </nav>
-  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 17/12/2569 11:30</span></div>
+  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 17/12/2569 11:45</span></div>
 </aside>
 <div class="scrim" id="scrim"></div>
 <div class="page">
@@ -2098,6 +2098,9 @@ function evFromRow(r) {
   try { const h = JSON.parse(cl(r[22]) || 'null'); if (Array.isArray(h) && h.length) { e.hist = h.filter(x => x.old).map(x => ({ at: x.at, by: x.by, old: x.old + (x.reason ? ` (เหตุผล: ${x.reason})` : '') })); const v = h.find(x => x.action === 'ยกเลิก'); if (v) e.void = `${v.reason || ''} · ${v.by || ''}`; if (!e.hist.length) delete e.hist; } } catch (x) { }
   return e;
 }
+// รอบ Overhaul ตามแบบเครื่องยนต์ ใช้เมื่อแท็บเครื่องยนต์ไม่มีค่า (เช่น ช่องว่างหรือ gviz อ่านไม่ได้)
+const TBO_BY_MODEL = [[/PT6A-?65SC/i, 6000]];
+const tboOf = m => { m = cl(m); for (const [re, h] of TBO_BY_MODEL) if (re.test(m)) return h; return null; };
 let loadedFor = null;
 function load() {
   if (loadedFor === MODEL) return; loadedFor = MODEL; COMP = {}; DAILY = {}; ACH = null; SUPC = null; for (const k in PROF) delete PROF[k];
@@ -2110,7 +2113,7 @@ function load() {
   const addComp = (kind, r, H) => {
     const g = k => cl(r[H.indexOf(k)]); const sn = g('S/N'); if (!sn) return; const k = normSN(sn); const ac = g('อากาศยาน'), pos = g('ตำแหน่ง'), st = g('สถานะ');
     const ohTxt = kind === 'eng' ? g('รอบ Overhaul (ชม.)') : g('รอบ Overhaul'); const ohH = +((ohTxt.match(/(\d{3,5})\s*(FH|ชม|$)/i) || [])[1] || (kind === 'eng' ? ohTxt : 0)) || null; const ohY = +((ohTxt.match(/(\d{1,2})\s*Y/i) || [])[1]) || null;
-    COMP[k] = { book: 'std', kind, sn, model: g('แบบเครื่องยนต์') || g('แบบใบพัด') || g('แบบ'), unit: DAILY[ac]?.unit || 'hm', ohH: ohH || (kind === 'eng' ? 3600 : 3000), ohY, hsiH: kind === 'eng' && ohH ? ohH / 2 : null,
+    COMP[k] = { book: 'std', kind, sn, model: g('แบบเครื่องยนต์') || g('แบบใบพัด') || g('แบบ'), unit: DAILY[ac]?.unit || 'hm', ohH: ohH || tboOf(g('แบบเครื่องยนต์') || g('แบบ')) || (kind === 'eng' ? 3600 : 3000), ohY, hsiH: kind === 'eng' && (ohH || tboOf(g('แบบเครื่องยนต์') || g('แบบ'))) ? (ohH || tboOf(g('แบบเครื่องยนต์') || g('แบบ'))) / 2 : null,
       where: ac ? `บ.${ac} ${pos}` : st, master: [['แบบ', g('แบบเครื่องยนต์') || g('แบบใบพัด')], ['ติดตั้งที่ (ตามทะเบียน)', ac ? `บ.${ac} ${pos}` : '–'], ['สถานะ', cstEn(st)], ['รอบ Overhaul', ohTxt || '–'], kind === 'eng' ? ['Overhaul แล้ว', g('Overhaul แล้ว (ครั้ง)') || '–'] : ['ครบกำหนด Overhaul', g('ครบกำหนด Overhaul') || '–'], ['หมายเหตุ', g('หมายเหตุ') || '–']].filter(x => x[1]),
       sheet: kind === 'eng' ? { tsn: g('TSN'), tso: g('TSO'), hsiRem: g('คงเหลือถึง HSI (ชม.)'), ohRem: g('คงเหลือถึง Overhaul (ชม.)'), asOf: g('ข้อมูล ณ วันที่') } : { inst: g('วันที่ติดตั้ง/Overhaul'), due: g('ครบกำหนด Overhaul') }, st,
       src: `แท็บ "${kind === 'eng' ? 'เครื่องยนต์' : 'ใบพัด'}" ในไฟล์ข้อมูลหลัก (ไฟล์เดียวกับสมุดประวัติ)`, ev: [] };
@@ -2124,7 +2127,7 @@ function load() {
     // เครื่องบิน: ใช้หมายเลขในคอลัมน์ G (อากาศยาน) ก่อน S/N เพราะ S/N บางแบบมีเลข 4 หลักอยู่ข้างใน เช่น 408-0052 ของ SkyCourier
     let k = kind === 'ac' ? 'AC' + (acFrom(r[6]) || acFrom(r[5])) : normSN(r[5]); if (!k || k === 'AC') continue;
     if (!COMP[k] && kind === 'ac') { const id = k.slice(2); COMP[k] = { book: 'std', kind: 'ac', acid: id, sn: 'บ.' + id, model: cl(r[3]), img: imgKey(cl(r[3])), unit: DAILY[id]?.unit || 'hm', master: [['แบบ', cl(r[3]) || '–'], ['S/N', cl(r[5]) || '–']], src: 'ไฟล์สมุดประวัติ (ยังไม่มีในรายงานประจำวัน)', ev: [] }; }
-    if (!COMP[k]) COMP[k] = { book: 'std', kind, sn: cl(r[5]), model: cl(r[3]), unit: 'hm', ohH: kind === 'eng' ? 5000 : 3000, master: [['แบบ', cl(r[3]) || '–']], src: 'ไฟล์สมุดประวัติ', ev: [] };
+    if (!COMP[k]) COMP[k] = { book: 'std', kind, sn: cl(r[5]), model: cl(r[3]), unit: 'hm', ohH: (kind === 'eng' && tboOf(cl(r[3]))) || (kind === 'eng' ? 5000 : 3000), master: [['แบบ', cl(r[3]) || '–']], src: 'ไฟล์สมุดประวัติ', ev: [] };
     if (kind !== 'ac' && !COMP[k].model) COMP[k].model = cl(r[3]);
     COMP[k].ev.push(e);
   }
