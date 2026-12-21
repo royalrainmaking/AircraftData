@@ -1624,6 +1624,13 @@ function renderPicker() {
   $('#lePick').innerHTML = items.slice(0, 160).map(([k, c]) => `<button class="pick${k === cur ? ' on' : ''}" data-k="${esc(k)}"><span class="pill ${lab[c.kind][0]}">${lab[c.kind][1]}</span><span class="pk"><b>${esc(c.sn)}</b><small>${esc(c.kind === 'ac' ? c.model : c.where || 'ไม่ได้ติดตั้ง')}</small></span><span class="pn${c.ev.length ? '' : ' z'}">${c.ev.length}</span></button>`).join('') || '<p class="sub" style="padding:10px">ไม่พบ</p>';
   $('#leCount').textContent = `${items.length} รายการ`;
 }
+// ใบพัด: นับรอบปฏิทินจากวันติดตั้งครั้งแรกหลัง Overhaul ล่าสุด (ถ้ายังไม่ติดตั้งใช้วัน Overhaul)
+function calRef(c, r) {
+  if (!r.lastOH) return null;
+  if (c.kind !== 'prop') return r.lastOH;
+  const st = c.ev.filter(e => !e.void && e.t === 'ติดตั้ง' && e.d >= r.lastOH).sort((p, q) => p.d.localeCompare(q.d))[0];
+  return st ? st.d : r.lastOH;
+}
 function renderComp() {
   if (COMP[cur].kind === 'ac') return renderAC();
   const c = COMP[cur], r = replay(c), u = c.unit, n = r.now;
@@ -1631,7 +1638,7 @@ function renderComp() {
   const base = n ? (r.ohBase ? n.tso : n.tsn) : null;
   const rem = typeof base === 'number' ? limH - base : null;
   let cal = '';
-  if (c.ohY && r.lastOH) { const [y, m, d] = r.lastOH.split('-').map(Number); const due = `${y + c.ohY}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; const days = Math.round((new Date(due) - new Date(todayIso())) / 864e5); const im = r.ohImp && r.ohImp.to === r.lastOH; cal = `<div class="k"><span>ครบตามปฏิทิน (${c.ohY} ปี)${im ? ' · ไม่เกิน' : ''}</span><b class="${days < 0 ? 'tcrit' : im ? 'twarn' : ''}">${fmtD(due)}</b><small>${days < 0 ? `เลยกำหนด ${-days} วัน` : `อีก ${days} วัน`}${im ? ` · ไม่พบรายการ Overhaul ในสมุด ระบบนับจากวันติดตั้งหลัง OH (${fmtD(r.ohImp.to)}) วัน OH จริงอยู่ระหว่าง ${fmtD(r.ohImp.from)} – ${fmtD(r.ohImp.to)}` : ''}</small></div>`; }
+  if (c.ohY && r.lastOH) { const rf = calRef(c, r); const [y, m, d] = rf.split('-').map(Number); const due = `${y + c.ohY}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; const days = Math.round((new Date(due) - new Date(todayIso())) / 864e5); const im = r.ohImp && r.ohImp.to === r.lastOH; cal = `<div class="k"><span>ครบตามปฏิทิน (${c.ohY} ปี)${im ? ' · ไม่เกิน' : ''}</span><b class="${days < 0 ? 'tcrit' : im ? 'twarn' : ''}">${fmtD(due)}</b><small>${days < 0 ? `เลยกำหนด ${-days} วัน` : `อีก ${days} วัน`}${rf !== r.lastOH ? ` · นับจากติดตั้ง ${fmtD(rf)} (OH ${fmtD(r.lastOH)})` : ''}${im ? ` · ไม่พบรายการ Overhaul ในสมุด ระบบนับจากวันติดตั้งหลัง OH (${fmtD(r.ohImp.to)}) วัน OH จริงอยู่ระหว่าง ${fmtD(r.ohImp.from)} – ${fmtD(r.ohImp.to)}` : ''}</small></div>`; }
   else if (c.ohY) { const st = [...c.ev].filter(e => !e.void).sort((p, q) => p.d.localeCompare(q.d)).find(e => e.t === 'ติดตั้ง'); if (st) { const [y, m, d] = st.d.split('-').map(Number); const due = `${y + c.ohY}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; const days = Math.round((new Date(due) - new Date(todayIso())) / 864e5); cal = `<div class="k"><span>ครบตามปฏิทิน (${c.ohY} ปี)</span><b class="${days < 0 ? 'tcrit' : ''}">${fmtD(due)}</b><small>${days < 0 ? `เลยกำหนด ${-days} วัน` : `อีก ${days} วัน`} · นับจากติดตั้งครั้งแรก (ยังไม่พบ Overhaul)</small></div>`; } }
   if (!cal && c.sheet && c.sheet.due) { const dd = isoFrom(c.sheet.due); if (dd) { const days = Math.round((new Date(dd) - new Date()) / 864e5); cal = `<div class="k"><span>ครบกำหนด Overhaul</span><b class="${days < 0 ? 'tcrit' : days < 90 ? 'twarn' : ''}">${fmtD(dd)}</b><small>${days < 0 ? `เลยกำหนด ${-days} วัน` : `อีก ${days} วัน`} · คำนวณจากสมุดประวัติ</small></div>`; } }
   const flags = r.rows.reduce((s, x) => s + x.f.filter(f => f[0] !== 'info').length, 0);
@@ -1771,7 +1778,7 @@ function dashComp(c, r) {
   let forecast = null;
   if (n && typeof (r.ohBase ? n.tso : n.tsn) === 'number') { const base = r.ohBase ? n.tso : n.tsn; const ut = acUtil(n.ac); const rem = c.ohH - base;
     if (ut && rem > 0) { const dd = new Date(Date.now() + rem / ut * 365 * DAYMS); forecast = { d: `${dd.getFullYear()}-${String(dd.getMonth() + 1).padStart(2, '0')}-${String(dd.getDate()).padStart(2, '0')}`, label: 'Overhaul ถัดไป' }; } }
-  if (c.ohY) { const ref = r.lastOH || ([...c.ev].filter(e => !e.void && e.t === 'ติดตั้ง').sort((p, q) => p.d.localeCompare(q.d))[0] || {}).d;
+  if (c.ohY) { const ref = calRef(c, r) || ([...c.ev].filter(e => !e.void && e.t === 'ติดตั้ง').sort((p, q) => p.d.localeCompare(q.d))[0] || {}).d;
     if (ref) { const [y, m, d] = ref.split('-').map(Number); const due = `${y + c.ohY}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; if (due > todayIso() && (!forecast || due < forecast.d)) forecast = { d: due, label: 'Overhaul ตามปฏิทิน' }; } }
   if (forecast && isoD(forecast.d) - Date.now() > 8 * 365 * DAYMS) forecast = null;
   const inst = S.segs.filter(g => !g.shop);
@@ -2234,7 +2241,7 @@ return {
       const base = n && typeof (r.ohBase ? n.tso : n.tsn) === 'number' ? (r.ohBase ? n.tso : n.tsn) : null;
       const o = { k, sn: c.sn, kind: c.kind, model: c.model || '', pos: pos === '-' ? '' : pos, unit: 'hm', hasBook: c.ev.some(e => !e.void), ohH: c.ohH, hsiH: c.hsiH, ohY: c.ohY, inst: r.on ? { d: r.on.d, act: r.on.act, tsn: r.on.tsn, tso: r.on.tso } : null, now: n ? { tsn: n.tsn, tso: n.tso, acH: n.dly ? n.dly.h : null, asOf: n.dly ? n.dly.d : null } : null, ohBase: !!r.ohBase };
       if (base !== null) { o.oh = { used: base, int: c.ohH, rem: c.ohH - base }; if (c.kind === 'eng' && c.hsiH) o.hsi = { used: base, int: c.hsiH, rem: c.hsiH - base }; }
-      if (c.ohY) { let ref = r.lastOH; let due = null;
+      if (c.ohY) { let ref = calRef(c, r); let due = null;
         if (ref) { const [y, m, d] = ref.split('-').map(Number); due = new Date(y + c.ohY, m - 1, d); }
         else if (c.sheet && c.sheet.due) { const iso = isoFrom(c.sheet.due); if (iso) { due = new Date(iso); const [y, m, d] = iso.split('-').map(Number); ref = `${y - c.ohY}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; } }
         if (due) o.cal = { due, ref, y: c.ohY, imp: !!(r.ohImp && r.ohImp.to === r.lastOH), days: Math.round((due - today) / 864e5), int: c.ohY * 365 }; }
