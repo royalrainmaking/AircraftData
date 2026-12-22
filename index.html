@@ -1229,7 +1229,7 @@ p.ep-n{padding-left:0}
     <div class="mh">รายงาน</div>
     <button type="button" class="mi" data-view="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18v-2H5V3zm4 10h3v5H7zm5-6h3v11h-3zm5 3h3v8h-3z"/></svg><span>ประวัติย้อนหลัง</span></button>
   </nav>
-  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 17/12/2569 11:45</span></div>
+  <div class="sidefoot sub">จัดทำโดย กลุ่มวิศวกรรม<br>กองบริหารการบินเกษตร<br><span class="ver">เวอร์ชันไฟล์ 23/12/2569</span></div>
 </aside>
 <div class="scrim" id="scrim"></div>
 <div class="page">
@@ -1327,7 +1327,7 @@ p.ep-n{padding-left:0}
     <div class="card">
       <h2>ประวัติการซ่อม <span class="sub">ช่วงวันที่อากาศยานไม่พร้อมใช้งาน พร้อมอาการและการดำเนินการจากรายงานประจำวัน วันที่ติดกันที่มีหมายเหตุใกล้เคียงกันจะรวมเป็นช่วงเดียว</span></h2>
       <div class="toolbar">
-        <div class="seg" role="group" aria-label="ประเภท"><button data-rk="all" aria-pressed="true">ทั้งหมด</button><button data-rk="fixed" aria-pressed="false">เครื่องบิน</button><button data-rk="heli" aria-pressed="false">เฮลิคอปเตอร์</button></div>
+        <div class="seg" role="group" aria-label="ประเภท"><button data-rpk="all" aria-pressed="true">ทั้งหมด</button><button data-rpk="fixed" aria-pressed="false">เครื่องบิน</button><button data-rpk="heli" aria-pressed="false">เฮลิคอปเตอร์</button></div>
         <input type="search" id="rq" placeholder="ค้นหาหมายเลข แบบ หรืออาการ เช่น ENGINE, ใบพัด, เบรก">
         <span class="count" id="repSum"></span>
       </div>
@@ -1489,7 +1489,7 @@ const normSN = s => cl(s).toUpperCase().replace(/[\s\-]/g, '');
 function parseH(v) {
   v = String(v ?? '').trim().toUpperCase(); if (!v) return null; if (/^(UNK|N\/?A|-|–)$/.test(v)) return 'UNK';
   v = v.replace(/,/g, '');
-  if (v.includes(':')) { const [h, m] = v.split(':'); if (isNaN(+h) || isNaN(+m) || +m >= 60) return NaN; return +h + (+m) / 60; }
+  if (v.includes(':')) { const [h, m] = v.split(':'); if (isNaN(+h) || isNaN(+m) || +m >= 60) return NaN; return /^-/.test(h) ? +h - (+m) / 60 : +h + (+m) / 60; }
   { const mm = v.match(/^(-?\d+)\.(\d{2})$/); if (mm && +mm[2] < 60) return +mm[1] + (+mm[2]) / 60; } // ช่างมักเขียน 3193.05 หมายถึง 3193:05
   return isNaN(+v) ? NaN : +v;
 }
@@ -1582,6 +1582,11 @@ function replay(c, extra) {
       if (mOH && +mOH[1] > 0) { ohPrev = +mOH[1]; ohCarry = { n: +mOH[1], d: e.d }; } if (mP && c.kind === 'prop') lastOH = isoFrom(mP[1]) || lastOH;
       if (typeof bTSN === 'number') tsn = bTSN; if (typeof bTSO === 'number') tso = bTSO;
       on = e.ac ? { ac: e.ac, pos: e.pos, act: typeof act === 'number' ? act : null, tsn: typeof bTSN === 'number' ? bTSN : null, tso: typeof bTSO === 'number' ? bTSO : null, ld: +e.ld || null, d: (mI && isoFrom(mI[1])) || (mP && isoFrom(mP[1])) || e.d, open: true, anchor: e.d } : null;
+    } else if (e.t === 'Overhaul' && /HSI|HOT SECTION/i.test((e.note || '') + ' ' + (e.raw || '')) && !/OVERHAUL/i.test((e.note || '') + ' ' + (e.raw || ''))) {
+      // HSI ไม่ใช่ Overhaul: TSO นับต่อ และไม่เริ่มรอบ Overhaul ใหม่
+      f.push(['info', 'เป็นงาน HSI ระบบไม่เริ่มนับ TSO ใหม่']);
+      if (typeof bTSN === 'number' && !on) tsn = bTSN; if (typeof bTSO === 'number' && bTSO > 0 && !on) tso = bTSO;
+      ohList.push({ d: e.d, kind: 'HSI', tsn: typeof bTSN === 'number' ? bTSN : tsn, shop: e.shop || '', cert: e.cert || '' });
     } else if (e.t === 'Overhaul') {
       if (on) f.push(['warn', `ยังไม่มีรายการถอดจาก บ.${on.ac} ก่อนส่ง Overhaul`]);
       if (bTSN === 'UNK') f.push(['info', 'ใบรับรองระบุ TSN: UNK (ไม่ทราบ)']);
@@ -1661,7 +1666,7 @@ function renderComp() {
   $('#hist').innerHTML = !r.rows.length ? '<p class="hint">ยังไม่มีรายการในสมุดเล่มนี้</p>' : `<table class="t"><thead><tr><th>วันที่</th><th>รายการ</th><th>อากาศยาน</th><th class="n">A/C time</th><th class="n">L/D</th><th class="n">TSN</th><th class="n">TSO</th><th>รายละเอียด</th><th>ผู้ลงนาม</th></tr></thead><tbody>${r.rows.map(x => {
     const e = x.e; const sh = (b, xv) => { const bv = parseH(b); return `${typeof bv === 'number' ? fmtH(bv, u) : bv === 'UNK' ? 'UNK' : (typeof xv === 'number' ? `<span class="calcv" title="ระบบคำนวณ (สมุดไม่ได้ระบุ)">${fmtH(xv, u)}</span>` : '–')}`; };
     return `<tr class="${x.isNew ? 'new' : ''}"><td class="nw">${fmtD(e.d)}</td><td><span class="pill ${TCLS[e.t]}" title="${esc(e.t)}">${tagEn(e.t)}</span></td><td class="nw">${e.ac ? `บ.${e.ac} ${e.pos || ''}` : esc(e.shop || '–')}</td><td class="n">${e.act ? fmtH(parseH(e.act), u) : '–'}</td><td class="n">${e.ld || '–'}</td><td class="n">${sh(e.tsn, x.xTSN)}</td><td class="n">${sh(e.tso, x.xTSO)}</td>
-      <td>${esc(e.note || '')}${e.cert ? `<div class="sub">${esc(e.cert)}${e.job ? ' · Job ' + esc(e.job) : ''}${e.adsb ? ' · ' + esc(e.adsb) : ''}</div>` : ''}${x.f.map(f => `<div class="flag ${f[0]}">${f[0] === 'info' ? 'ℹ' : '⚠'} ${esc(f[1])}</div>`).join('')}${x.isNew ? `<div class="flag ${e.pending ? 'warn' : 'ok'}">${e.pending ? '⏳ รอส่งเข้าชีต' : '✓ บันทึกผ่านเว็บแล้ว'}</div>` : ''}</td><td class="nw">${esc(e.sig || '–')}<div class="sub">${esc(e.ref || '')}</div>${e.hist ? `<div class="sub">แก้ไขแล้ว ${e.hist.length} ครั้ง</div>` : ''}<button class="edit sm2" data-edit="${COMP[cur].ev.indexOf(e._src)}">✎ แก้ไข</button></td></tr>`;
+      <td>${esc(e.note || '')}${e.cert ? `<div class="sub">${esc(e.cert)}${e.job ? ' · Job ' + esc(e.job) : ''}${e.adsb ? ' · ' + esc(e.adsb) : ''}</div>` : ''}${x.f.map(f => `<div class="flag ${f[0]}">${f[0] === 'info' ? 'ℹ' : '⚠'} ${esc(f[1])}</div>`).join('')}${x.isNew ? `<div class="flag ${e.pending ? 'warn' : 'ok'}">${e.pending ? '⏳ รอส่งเข้าชีต' : '✓ บันทึกผ่านเว็บแล้ว'}</div>` : ''}</td><td class="nw">${esc(e.sig || '–')}<div class="sub">${esc(e.ref || '')}</div>${fileLinks(e)}${e.hist ? `<div class="sub">แก้ไขแล้ว ${e.hist.length} ครั้ง</div>` : ''}<button class="edit sm2" data-edit="${COMP[cur].ev.indexOf(e._src)}">✎ แก้ไข</button></td></tr>`;
   }).join('')}</tbody></table>`;
 }
 
@@ -1807,7 +1812,7 @@ function acEpisodes(id) {
 function epSection(c) {
   const id = c.acid, eps = acEpisodes(id); const S = MODEL.snaps; if (!S.length) return '';
   const t0 = S[0].d.getTime(), t1 = S.at(-1).d.getTime() + DAYMS, span = t1 - t0;
-  const iso = d => d.toISOString().slice(0, 10);
+  const iso = isoOfD; // วันที่ตามเวลาท้องถิ่น (toISOString เป็น UTC ทำให้เร็วไป 1 วัน)
   const pos = d => ((d.getTime() - t0) / span * 100);
   const lab = { down: ['crit', 'AOG'], mx: ['warn', 'Scheduled MX'] };
   const tot = { down: 0, mx: 0 }; eps.forEach(e => tot[e.st] += e.days);
@@ -1842,14 +1847,14 @@ function adSection(c) {
     const kind = x.rec ? '<span class="pill warn">Recurring</span>' : x.one ? '<span class="pill ok">One-time</span>' : '';
     const ref = [x.next, x.rmk].filter(Boolean).join(' · ');
     const dl = [['เหตุผล / Unsafe condition', x.reason], ['การปฏิบัติตาม AD', x.comp], ['ปฏิบัติครั้งเดียว (One Time)', x.one], ['ทำซ้ำ (Recur)', x.rec], ['ใช้กับ (Applicability)', x.appl], ['AD ที่เกี่ยวข้อง', x.aff], ['หนังสือ', x.doc], ['AD Biweekly', x.bw]].filter(([, v]) => v && v !== 'None');
-    return `<div class="adr" style="--i:${i}"><div class="adr-h"><span class="pill ${/EASA/i.test(x.org) ? 'pri' : 'info'}">${esc(x.org || 'AD')}</span><b class="mono">${esc(x.ad)}</b><span class="sub">มีผล ${x.d ? fmtD(x.d.toISOString().slice(0, 10)) : esc(x.eff)}</span>${kind}</div>
+    return `<div class="adr" style="--i:${i}"><div class="adr-h"><span class="pill ${/EASA/i.test(x.org) ? 'pri' : 'info'}">${esc(x.org || 'AD')}</span><b class="mono">${esc(x.ad)}</b><span class="sub">มีผล ${x.d ? fmtD(isoOfD(x.d)) : esc(x.eff)}</span>${kind}</div>
       <div class="adr-s">${esc(x.subj)}</div>${x.why ? `<div class="sub">${esc(x.why)}</div>` : ''}
       <div class="adr-ref ${ref ? 'ok' : 'none'}">${ref ? `<b>บันทึกการปฏิบัติ / ครั้งถัดไป:</b> ${esc(ref)}` : 'ยังไม่มีบันทึกการปฏิบัติหรือกำหนดครั้งถัดไปในชีต'}</div>
       <details><summary>รายละเอียด AD</summary><dl class="adr-dl">${dl.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b).replace(/\n/g, '<br>')}</dd>`).join('')}</dl></details></div>`; };
   return `<div class="dsh adsec"><h3>Airworthiness Directives (AD) <span class="sub">ไฟล์ <a href="${url}" target="_blank" rel="noopener">ADs Appliances</a> แท็บ ${esc(id)} · ${esc(t.type)} · S/N ${esc(MODEL.reg?.[id]?.sn || t.sn)} · ${t.live ? 'ข้อมูลสดจาก Google Sheet' : 'ข้อมูลที่ฝังไว้ในหน้าเว็บ'}</span></h3>
     <div class="adk"><div><b>${items.length}</b><span>AD ที่บันทึก</span></div>${orgs.map(o => `<div><b>${cnt(o)}</b><span>${esc(o)}</span></div>`).join('')}<div><b>${nOne}</b><span>ทำครั้งเดียว</span></div><div><b>${nRec}</b><span>ทำซ้ำตามรอบ</span></div><div><b>${nDone}<small>/${items.length}</small></b><span>มีบันทึกอ้างอิง</span><i class="adbar"><u style="width:${items.length ? nDone / items.length * 100 : 0}%"></u></i></div></div>
     ${items.length ? `<div class="adl">${items.map(row).join('')}</div>` : `<p class="hint">${naItems.length ? 'ไม่มี AD ที่เข้าข่ายลำนี้' : 'แท็บนี้ยังไม่มีรายการ AD'}</p>`}
-    ${naItems.length ? `<details class="adna"><summary>ไม่เข้าข่ายลำนี้ ${naItems.length} รายการ <span class="sub">ไม่นับในตัวเลขด้านบน</span></summary><div class="adl">${naItems.map((x, i) => `<div class="adr na" style="--i:${i}"><div class="adr-h"><span class="pill mute">ไม่เข้าข่าย</span><span class="pill ${/EASA/i.test(x.org) ? 'pri' : 'info'}">${esc(x.org || 'AD')}</span><b class="mono">${esc(x.ad)}</b><span class="sub">มีผล ${x.d ? fmtD(x.d.toISOString().slice(0, 10)) : esc(x.eff)}</span></div><div class="adr-s">${esc(x.subj)}</div><div class="adr-ref none">${esc(x.why)}</div><details><summary>Applicability</summary><dl class="adr-dl"><dt>ใช้กับ</dt><dd>${esc(x.appl || '–').replace(/\n/g, '<br>')}</dd>${x.rmk ? `<dt>หมายเหตุ</dt><dd>${esc(x.rmk)}</dd>` : ''}</dl></details></div>`).join('')}</div></details>` : ''}</div>`;
+    ${naItems.length ? `<details class="adna"><summary>ไม่เข้าข่ายลำนี้ ${naItems.length} รายการ <span class="sub">ไม่นับในตัวเลขด้านบน</span></summary><div class="adl">${naItems.map((x, i) => `<div class="adr na" style="--i:${i}"><div class="adr-h"><span class="pill mute">ไม่เข้าข่าย</span><span class="pill ${/EASA/i.test(x.org) ? 'pri' : 'info'}">${esc(x.org || 'AD')}</span><b class="mono">${esc(x.ad)}</b><span class="sub">มีผล ${x.d ? fmtD(isoOfD(x.d)) : esc(x.eff)}</span></div><div class="adr-s">${esc(x.subj)}</div><div class="adr-ref none">${esc(x.why)}</div><details><summary>Applicability</summary><dl class="adr-dl"><dt>ใช้กับ</dt><dd>${esc(x.appl || '–').replace(/\n/g, '<br>')}</dd>${x.rmk ? `<dt>หมายเหตุ</dt><dd>${esc(x.rmk)}</dd>` : ''}</dl></details></div>`).join('')}</div></details>` : ''}</div>`;
 }
 function dashAC(c, hoursTile) {
   const id = c.acid, u = c.unit; const since = Date.now() - 365 * DAYMS; const map = new Map();
@@ -1878,7 +1883,7 @@ function dashAC(c, hoursTile) {
 function histTable(c, r) {
   const u = c.unit;
   $('#hist').innerHTML = !r.rows.length ? '<p class="hint">ยังไม่มีรายการในสมุดเล่มนี้</p>' : `<table class="t"><thead><tr><th>วันที่</th><th>รายการ</th><th>อากาศยาน</th><th class="n">A/C time</th><th class="n">L/D</th><th class="n">TSN</th><th class="n">TSO</th><th>รายละเอียด</th><th>ผู้ลงนาม</th></tr></thead><tbody>${r.rows.map(x => { const e = x.e;
-    return `<tr class="${x.isNew ? 'new' : ''}"><td class="nw">${fmtD(e.d)}</td><td><span class="pill ${TCLS[e.t]}" title="${esc(e.t)}">${tagEn(e.t)}</span></td><td class="nw">${e.ac ? `บ.${e.ac} ${e.pos || ''}` : '–'}</td><td class="n">${e.act ? fmtH(parseH(e.act), u) : '–'}</td><td class="n">${e.ld || '–'}</td><td class="n">–</td><td class="n">–</td><td>${esc(e.note || '')}${x.f.map(f => `<div class="flag ${f[0]}">${f[0] === 'info' ? 'ℹ' : '⚠'} ${esc(f[1])}</div>`).join('')}${x.isNew ? `<div class="flag ${e.pending ? 'warn' : 'ok'}">${e.pending ? '⏳ รอส่งเข้าชีต' : '✓ บันทึกผ่านเว็บแล้ว'}</div>` : ''}</td><td class="nw">${esc(e.sig || '–')}<div class="sub">${esc(e.ref || '')}</div><button class="edit sm2" data-edit="${COMP[cur].ev.indexOf(e._src)}">✎ แก้ไข</button></td></tr>`; }).join('')}</tbody></table>`;
+    return `<tr class="${x.isNew ? 'new' : ''}"><td class="nw">${fmtD(e.d)}</td><td><span class="pill ${TCLS[e.t]}" title="${esc(e.t)}">${tagEn(e.t)}</span></td><td class="nw">${e.ac ? `บ.${e.ac} ${e.pos || ''}` : '–'}</td><td class="n">${e.act ? fmtH(parseH(e.act), u) : '–'}</td><td class="n">${e.ld || '–'}</td><td class="n">–</td><td class="n">–</td><td>${esc(e.note || '')}${x.f.map(f => `<div class="flag ${f[0]}">${f[0] === 'info' ? 'ℹ' : '⚠'} ${esc(f[1])}</div>`).join('')}${x.isNew ? `<div class="flag ${e.pending ? 'warn' : 'ok'}">${e.pending ? '⏳ รอส่งเข้าชีต' : '✓ บันทึกผ่านเว็บแล้ว'}</div>` : ''}</td><td class="nw">${esc(e.sig || '–')}<div class="sub">${esc(e.ref || '')}</div>${fileLinks(e)}<button class="edit sm2" data-edit="${COMP[cur].ev.indexOf(e._src)}">✎ แก้ไข</button></td></tr>`; }).join('')}</tbody></table>`;
 }
 function renderAC() {
   const c = COMP[cur], r = replay(c), u = c.unit, d = r.now && r.now.dly;
@@ -1910,7 +1915,7 @@ function renderForm() {
   if (!ftype) { $('#fbody').innerHTML = `<p class="hint">เลือกประเภทรายการก่อน ช่องที่ต้องกรอกจะเปลี่ยนตามประเภท${c.draft && !savedK.includes(cur) ? `<br><br><button class="btn-o" id="useDraft">ลองบันทึกรายการที่ยังขาด: ติดตั้ง บ.1543 LH 21 เม.ย. 69</button>` : ''}</p>`; $('#preview').innerHTML = ''; return; }
   const acSel = d.ac || c.acid; const acOpts = FLEET.map(a => `<option ${acSel === a ? 'selected' : ''}>${a}</option>`).join('');
   $('#fbody').innerHTML = `
-   <div class="fg"><label>วันที่ (ตามสมุด)<input type="date" id="f_d" value="${d.d || '2026-11-26'}"></label><label>ผู้ลงนามในสมุด<input id="f_sig" value="${esc(d.sig || '')}" placeholder="เช่น Yuthana S."></label></div>
+   <div class="fg"><label>วันที่ (ตามสมุด)<input type="date" id="f_d" value="${d.d || todayIso()}"></label><label>ผู้ลงนามในสมุด<input id="f_sig" value="${esc(d.sig || '')}" placeholder="เช่น Yuthana S."></label></div>
    ${F.includes('ac') ? `<div class="fg g3"><label>อากาศยาน<select id="f_ac"><option value="">เลือก</option>${acOpts}</select></label><label>ตำแหน่ง<select id="f_pos">${['LH', 'RH', '–'].map(p => `<option ${d.pos === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label><label>L/D (ลงจอด)<input id="f_ld" inputmode="numeric" value="${esc(d.ld || '')}"></label></div>
    <div class="fg"><label>A/C time ชม.อากาศยาน<input id="f_act" value="${esc(d.act || '')}" placeholder="2183:30 หรือ 4133.1"><small id="h_act" class="hh"></small></label><label class="ro">ชม.ล่าสุดของลำนี้ในรายงานประจำวัน<output id="o_dly">–</output></label></div>` : ''}
    ${F.includes('shop') ? `<div class="fg"><label>ศูนย์ซ่อม<input id="f_shop" placeholder="เช่น C & A Aviation"></label><label>Job No.<input id="f_job"></label></div><div class="fg"><label>งานที่ทำ<select id="f_work"><option>Overhaul</option><option>HSI</option><option>ซ่อม</option><option>Bench check</option></select></label><label>AD / SB ที่ปฏิบัติระหว่างซ่อม<input id="f_adsb" placeholder="AD 2005-14-12, SB 256"></label></div>` : ''}
@@ -1927,7 +1932,11 @@ function draftFromForm() {
   const v = id => $('#' + id)?.value?.trim() ?? '';
   const e = { d: v('f_d'), t: ftype, ac: v('f_ac') || undefined, pos: v('f_pos') || undefined, act: v('f_act') || undefined, ld: v('f_ld') || undefined, tsn: v('f_tsn') || undefined, tso: v('f_tso') || undefined, csn: v('f_csn') || undefined, cso: v('f_cso') || undefined,
     note: v('f_note'), sig: v('f_sig') || undefined, shop: v('f_shop') || undefined, job: v('f_job') || undefined, adsb: v('f_adsb') || undefined, cert: $('#f_ct') ? (v('f_ct') + ' ' + v('f_cn')).trim() : undefined, ref: 'บันทึกผ่านเว็บ' };
-  if (ftype === 'Overhaul' && !e.tso) e.tso = '0';
+  // ชีตไม่มีคอลัมน์แยกสำหรับช่องเหล่านี้ จึงเก็บต่อท้ายรายละเอียด (คอลัมน์ O)
+  const work = v('f_work'), extra = [work && work !== 'Overhaul' ? 'งาน: ' + work : '', e.shop && 'ศูนย์ซ่อม: ' + e.shop, e.job && 'Job No.: ' + e.job, e.adsb && 'AD/SB: ' + e.adsb, v('f_rep') && 'รอบซ้ำ: ' + v('f_rep'), v('f_cn') && 'ใบรับรอง: ' + e.cert].filter(Boolean);
+  if (work && work !== 'Overhaul') e.t = 'ตรวจ/ซ่อม';           // HSI / ซ่อม / Bench check ไม่เริ่ม TSO ใหม่
+  e.note = [e.note, ...extra].filter(Boolean).join(' · '); e.raw = e.note; delete e.job; delete e.adsb; delete e.cert;
+  if (e.t === 'Overhaul' && !e.tso) e.tso = '0';
   return e;
 }
 function live() {
@@ -1936,46 +1945,61 @@ function live() {
   if ($('#o_dly')) { const dl = DAILY[e.ac]; $('#o_dly').textContent = dl ? `${fmtH(dl.h, dl.unit)} (${fmtD(dl.d)})` : (e.ac ? 'ไม่มีข้อมูล' : '–'); if (dl && typeof a === 'number' && a > dl.h + .05 && e.d <= dl.d) errs.push(['warn', 'A/C time มากกว่าชั่วโมงในรายงานประจำวันของวันหลังจากนั้น']); }
   if (['ติดตั้ง', 'ถอด'].includes(ftype)) { if (!e.ac) errs.push(['crit', 'ยังไม่ได้เลือกอากาศยาน']); if (!e.act) errs.push(['crit', 'ต้องกรอก A/C time เพื่อให้ระบบนับชั่วโมงต่อได้']); }
   if (Number.isNaN(a)) errs.push(['crit', 'A/C time รูปแบบไม่ถูกต้อง']);
+  if (!e.d) { errs.push(['crit', 'ยังไม่ระบุวันที่']); $('#preview').innerHTML = errs.map(f => `<div class="flag ${f[0]}">⚠ ${esc(f[1])}</div>`).join(''); if ($('#save')) $('#save').disabled = true; return; }
   const r = replay(c, e), row = r.rows.find(x => x.isDraft);
   const all = [...errs, ...(row ? row.f : [])];
   $('#preview').innerHTML = `<div class="pv"><div class="pvh">ระบบคำนวณให้ก่อนบันทึก</div>
-    <div class="pvg"><div><span>TSN</span><b>${row && typeof row.xTSN === 'number' ? fmtH(row.xTSN, u) : '–'}</b></div><div><span>TSO</span><b>${row && typeof row.xTSO === 'number' ? (!r.ohBase && ftype !== 'Overhaul' ? 'ยังไม่เคย OH' : fmtH(row.xTSO, u)) : '–'}</b></div><div><span>สถานะหลังบันทึก</span><b>${r.on ? `ติดตั้ง บ.${r.on.ac} ${r.on.pos}` : 'ไม่ได้ติดตั้ง'}</b></div></div>
+    <div class="pvg"><div><span>TSN</span><b>${row && typeof row.xTSN === 'number' ? fmtH(row.xTSN, u) : '–'}</b></div><div><span>TSO</span><b>${row && typeof row.xTSO === 'number' ? (!r.ohBase && e.t !== 'Overhaul' ? 'ยังไม่เคย OH' : fmtH(row.xTSO, u)) : '–'}</b></div><div><span>สถานะหลังบันทึก</span><b>${r.on ? `ติดตั้ง บ.${r.on.ac} ${r.on.pos}` : 'ไม่ได้ติดตั้ง'}</b></div></div>
     ${all.length ? all.map(f => `<div class="flag ${f[0]}">${f[0] === 'info' ? 'ℹ' : '⚠'} ${esc(f[1])}</div>`).join('') : '<div class="flag ok">✓ ข้อมูลสอดคล้องกับประวัติเดิม</div>'}
-    <details><summary>แถวที่จะเพิ่มในไฟล์สมุดประวัติ</summary><code>${esc([new Date().toISOString().slice(0, 10), c.kind === 'eng' ? 'ENGINE' : 'PROPELLER', c.sn, e.d, ftype, e.ac || '', e.pos || '', e.act || '', e.ld || '', e.tsn || '', e.tso || '', e.csn || '', e.cso || '', e.note, e.shop || '', e.job || '', e.cert || '', e.adsb || '', e.sig || '', '(ลิงก์ไฟล์)', 'กฤษฎา ล.'].join(' | '))}</code></details></div>`;
+    <details><summary>แถวที่จะเพิ่มในไฟล์สมุดประวัติ</summary><code>${esc((e.d ? toRow(c, e) : ['ยังไม่ระบุวันที่']).concat(userName()).join(' | '))}</code></details></div>`;
   $('#save') && ($('#save').disabled = errs.some(x => x[0] === 'crit'));
 }
 
 // ================= โหมด "ลอกจากสมุด" =================
 let fmode = 'copy'; const copyRows = {};
 const BOOK = { std: { f: ['d', 'act', 'ld', 'tsnc', 'tsoc', 'csnc', 'txt', 'sig'] } };
-const AC_ALIAS = { 'FL146': '2011', 'FL147': '2011', 'FL650': '2013', 'N120': '1546' };
+const AC_ALIAS = { 'FL146': '2011', 'FL147': '2012', 'FL650': '2013', 'FL1359': '2021', 'N120': '1546' };
 const MON = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, SEPT: 9, OCT: 10, NOV: 11, DEC: 12, 'ม.ค.': 1, 'ก.พ.': 2, 'มี.ค.': 3, 'เม.ย.': 4, 'พ.ค.': 5, 'มิ.ย.': 6, 'ก.ค.': 7, 'ส.ค.': 8, 'ก.ย.': 9, 'ต.ค.': 10, 'พ.ย.': 11, 'ธ.ค.': 12 };
-function yr(y) { y = +y; if (y < 100) y += y <= 40 ? 2000 : 1900; if (y > 2400) y -= 543; return y; }
+// ปี 2 หลัก: หลังชื่อเดือนไทย = พ.ศ. (69 = 2569) · แบบตัวเลข/เดือนอังกฤษ ≤ 40 = ค.ศ. 20xx, มากกว่านั้นเป็น พ.ศ. ถ้าไม่เกินปีปัจจุบัน ไม่งั้นเป็น 19xx
+function yr(y, th) { y = +y; if (y < 100) { const be = y + 1957; y = th && y >= 28 ? be : y <= 40 ? 2000 + y : be <= new Date().getFullYear() ? be : 1900 + y; } if (y > 2400) y -= 543; return y; }
+const TH_FULLM = { 'มกราคม': 'ม.ค.', 'กุมภาพันธ์': 'ก.พ.', 'มีนาคม': 'มี.ค.', 'เมษายน': 'เม.ย.', 'พฤษภาคม': 'พ.ค.', 'มิถุนายน': 'มิ.ย.', 'กรกฎาคม': 'ก.ค.', 'สิงหาคม': 'ส.ค.', 'กันยายน': 'ก.ย.', 'ตุลาคม': 'ต.ค.', 'พฤศจิกายน': 'พ.ย.', 'ธันวาคม': 'ธ.ค.' };
+const monEn = s => /^(JAN(UARY)?|FEB(RUARY)?|MAR(CH)?|APR(IL)?|MAY|JUNE?|JULY?|AUG(UST)?|SEPT?(EMBER)?|OCT(OBER)?|NOV(EMBER)?|DEC(EMBER)?)$/.test(s) ? MON[s.slice(0, 3)] : undefined;
 function parseDateText(s) {
-  s = String(s || '').trim(); if (!s) return null; const S = s.toUpperCase().replace(/[,]/g, ' ').replace(/\s+/g, ' ');
+  s = String(s || '').trim(); if (!s) return null; for (const k in TH_FULLM) s = s.replace(k, TH_FULLM[k]); const S = s.toUpperCase().replace(/[,]/g, ' ').replace(/\s+/g, ' ');
   let m, d, mo, y, approx = false;
   const thm = Object.keys(MON).find(k => k.includes('.') && s.includes(k));
   if ((m = S.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/))) { d = +m[1]; mo = +m[2]; y = yr(m[3]); }
-  else if (thm && (m = s.match(/(\d{1,2})\s*\S+\s*(\d{2,4})/))) { d = +m[1]; mo = MON[thm]; y = yr(m[2]); }
-  else if ((m = S.match(/^([A-Z]{3,4})\.?\s*(\d{1,2})\s+(\d{2,4})$/))) { mo = MON[m[1]]; d = +m[2]; y = yr(m[3]); }
-  else if ((m = S.match(/^(\d{1,2})\s*([A-Z]{3,4})\.?\s*(\d{2,4})$/))) { d = +m[1]; mo = MON[m[2]]; y = yr(m[3]); }
-  else if ((m = S.match(/^([A-Z]{3,4})\.?\s*(\d{4})$/))) { mo = MON[m[1]]; d = 1; y = yr(m[2]); approx = true; }
-  if (!mo || !d || !y || mo > 12 || d > 31) return null;
+  else if (thm && (m = s.match(/(\d{1,2})\s*[^\d\s]+\s*(\d{2,4})/))) { d = +m[1]; mo = MON[thm]; y = yr(m[2], true); }
+  else if ((m = S.match(/^([A-Z]{3,9})\.?\s*(\d{1,2})\s+(\d{2,4})$/))) { mo = monEn(m[1]); d = +m[2]; y = yr(m[3]); }
+  else if ((m = S.match(/^(\d{1,2})[\s\-]*([A-Z]{3,9})\.?[\s\-]*(\d{2,4})$/))) { d = +m[1]; mo = monEn(m[2]); y = yr(m[3]); }
+  else if ((m = S.match(/^([A-Z]{3,9})\.?\s*(\d{4})$/))) { mo = monEn(m[1]); d = 1; y = yr(m[2]); approx = true; }
+  if (!mo || !d || !y || mo > 12 || d > new Date(y, mo, 0).getDate()) return null;
   return { iso: `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`, approx };
+}
+function isMoveText(U) {
+  return MOVE_RE.test(U) || /^\W*(THIS\s+|THE\s+)?(ENG\w*|PROP\w*)?\W*(ASSY|ASSEMBLY)?\W*(MODEL\s+\S+\s+)?(HAS\s+BEEN\s+|WAS\s+|IS\s+)?(RE-?\s*)?(IN\s?STAL|REMOV|FITTED|ติดตั้ง|ถอด)/.test(U)
+    || /(IN\s?STAL\w*|REMOV\w*|FITTED|ติดตั้ง|ถอด)\s*(ON|TO|FROM|IN|AT|จาก|ที่|บน|กับ)?\s*(THIS\s+|THE\s+)?(A\/?C\b|AIRCRAFT|KASET|LH\b|RH\b|L\/H|R\/H|FL-?\s?\d{3}|N\d{3}\b|1[5-9]\d\d\b|2\d{3}\b|บ\.|ฮ\.|เครื่องบิน)/.test(U);
 }
 function parseLine(row, c) {
   const t = (row.txt || '').replace(/\s+/g, ' ').trim(), U = t.toUpperCase(), out = { note: t, raw: t, sig: row.sig || undefined }, used = [];
   const dt = parseDateText(row.d); out.d = dt ? dt.iso : ''; if (dt && dt.approx) used.push('วันที่ไม่ระบุวัน ใช้วันที่ 1');
   const iI = U.search(/\b(RE-?\s*)?IN\s?STAL|\bFITTED\b|ติดตั้ง/), iR = U.search(/\bREMOV|ถอด/);
-  if (iI >= 0 && (iR < 0 || iI < iR)) out.t = 'ติดตั้ง'; else if (iR >= 0) out.t = 'ถอด';
-  if (c.kind !== 'ac' && out.t && isAccRow(out.t, U)) { out.t = 'เปลี่ยนชิ้นส่วน'; used.push('เป็นการเปลี่ยนอุปกรณ์ (FCU/Starter ฯลฯ) ไม่ใช่การถอด/ติดตั้งตัวเครื่อง'); }
-  else if (/OVERHAUL|HOT SECTION|\bHSI\b|ยกเครื่อง/.test(U)) out.t = 'Overhaul'; else if (/PRESERV|STORE/.test(U)) out.t = 'เก็บรักษา';
+  const mv = iI >= 0 && (iR < 0 || iI < iR) ? 'ติดตั้ง' : iR >= 0 ? 'ถอด' : '';
+  const iV = Math.min(...[/OVERHAULED|^\W*OVERHAUL/, /HAS BEEN (PERFORM|REPAIR|INSPECT|CLEAN|HOT)/, /(?:DE-?)?PRESERV(ED|ATION)/].map(r => U.search(r)).filter(x => x >= 0), Infinity); // กริยาหลักของบรรทัดมาก่อนคำว่าถอด/ติดตั้ง
+  const strong = mv && iV > Math.min(...[iI, iR].filter(x => x >= 0)) && isMoveText(U);   // ถอด/ติดตั้งตัวเครื่องยนต์หรือใบพัด ต้องมาก่อนคำว่า Overhaul / HSI ในข้อความเดียวกัน
+  const hsiOnly = /HOT SECTION|\bH\.?S\.?I\b/.test(U) && !/OVERHAUL(?!\s+MANUAL)|ยกเครื่อง/.test(U);
+  if (strong) out.t = mv;
+  if (c.kind !== 'ac' && mv && (isAccRow(mv, U) || (/PROP\w*\.?\s*GOV/.test(U.slice(0, 60)) && !/KASET|A\/C/.test(U.slice(0, 60))))) { out.t = 'เปลี่ยนชิ้นส่วน'; used.push('เป็นการเปลี่ยนอุปกรณ์ (FCU/Starter ฯลฯ) ไม่ใช่การถอด/ติดตั้งตัวเครื่อง'); }
+  else if (strong) { /* ใช้ประเภทถอด/ติดตั้งตามข้อความ */ }
+  else if (hsiOnly) { out.t = 'ตรวจ/ซ่อม'; used.push('HSI บันทึกเป็น ตรวจ/ซ่อม · TSO นับต่อ ไม่เริ่มใหม่'); }
+  else if (/OVERHAUL|ยกเครื่อง/.test(U)) out.t = 'Overhaul'; else if (/PRESERV|STORE/.test(U)) out.t = 'เก็บรักษา';
   else if (/\bAD\b|\bS\.?B\.?\s*\d|SERVICE BULLETIN/.test(U)) out.t = 'AD/SB'; else if (U) out.t = 'ตรวจ/ซ่อม';
   let m;
   if ((m = U.match(/\b(LH|RH|L\/H|R\/H)\s*(?:KASET\s*)?(\d{4,5})\b/))) { out.pos = m[1][0] + 'H'; out.ac = m[2]; }
   if (!out.ac && (m = t.match(/(?:บ\.|ฮ\.|เครื่องบิน|หมายเลข)\s*(\d{4,5})(?:\s*(LH|RH))?/))) { out.ac = m[1]; if (m[2]) out.pos = m[2]; }
   if (!out.ac && (m = U.match(/\b(?:ON|FROM)\s+(?:A\/?C\s+|AIRCRAFT\s+)?(?:KASET\s*)?(\d{4,5})\b/))) out.ac = m[1];
-  if (!out.ac && (m = U.match(/\b(FL-?\s?\d{3}|N\d{3})\b/))) { const k = m[1].replace(/[-\s]/g, ''); if (AC_ALIAS[k]) { out.ac = AC_ALIAS[k]; used.push(`${m[1]} = บ.${out.ac}`); } }
+  if (!out.ac && (m = U.match(/\bKASET\s*(?:NO\.?\s*)?(\d{4,5})\b/))) out.ac = m[1];
+  if (!out.ac && (m = U.match(/\b(FL-?\s?\d{3,4}|N\d{3})\b/))) { const k = m[1].replace(/[-\s]/g, ''); if (AC_ALIAS[k]) { out.ac = AC_ALIAS[k]; used.push(`${m[1]} = บ.${out.ac}`); } }
   if (!out.pos) { if (/\bLH\b|L\/H|PORT|POSITION I\b/.test(U)) out.pos = 'LH'; else if (/\bRH\b|R\/H|STARBOARD|POSITION II\b/.test(U)) out.pos = 'RH'; }
   const num = '([0-9][0-9,]*(?:[.:][0-9]+)?|UNK)';
   if ((m = U.match(new RegExp('A\\s*/?\\s*C\\s*TIME\\s*[:=]?\\s*' + num)))) out.act = m[1];
@@ -2007,23 +2031,34 @@ const splitHM = v => { const h = parseH(v); if (typeof h !== 'number') return ['
 let showAll = false, editing = null;
 function startEdit(idx) {
   const c = COMP[cur], e = c.ev[idx];
-  const hv = e.accH || e; editing = { e, row: { d: bookDate(e.d), act: hv.act || '', ld: hv.ld || '', tsnc: hv.tsn || '', tsoc: hv.tso || '', csnc: hv.csn || '', txt: e.raw || e.note || '', sig: e.sig && e.sig !== '–' ? e.sig : '' } };
+  const hv = e.accH || e; editing = { e, row: { t: e.t, d: bookDate(e.d), act: hv.act || '', ld: hv.ld || '', tsnc: hv.tsn || '', tsoc: hv.tso || '', csnc: hv.csn || '', txt: e.raw || e.note || '', sig: e.sig && e.sig !== '–' ? e.sig : '' } }; editing.row0 = { ...editing.row };
   fmode = 'copy'; if (c.ev.filter(x => !x.void).sort((a, b) => a.d.localeCompare(b.d)).slice(-4).indexOf(e) < 0) showAll = true;
 }
 function editRowHTML(c) {
   const r = editing.row, isAC = c.kind === 'ac';
   const inp = (k, cls = '') => `<input class="${cls}" data-ef="${k}" value="${esc(r[k] || '')}"${isAC && ['tsnc', 'tsoc', 'csnc'].includes(k) ? ' disabled' : ''}>`;
   return `<tr class="editing"><td>${inp('d')}</td><td>${inp('act', 'c')}</td><td>${inp('ld', 'c')}</td><td>${inp('tsnc', 'c')}</td><td>${inp('tsoc', 'c')}</td><td>${inp('csnc', 'c')}</td><td><textarea data-ef="txt" rows="2">${esc(r.txt)}</textarea></td><td>${inp('sig')}</td><td class="nob"></td></tr>
-   <tr class="parsed edit"><td colspan="8"><div id="pre"></div><div class="edbar"><span class="edlab">กำลังแก้ไขรายการเดิม ค่าเดิมจะเก็บไว้ในประวัติการแก้ไข</span><input id="edReason" placeholder="เหตุผลที่แก้ (เช่น พิมพ์ผิด)"><button class="btn-p sm" id="edSave">บันทึกการแก้ไข</button><button class="btn-o sm" id="edCancel">ยกเลิก</button><button class="btn-x sm" id="edVoid">ยกเลิกรายการนี้</button></div></td><td class="nob"></td></tr>`;
+   <tr class="parsed edit"><td colspan="8"><div id="pre"></div><div class="edbar" style="max-width:640px"><label class="edlab">ประเภทรายการ <select data-ef="t">${(() => { const L = (isAC ? AC_TYPES : TYPES).map(t => t[0]); if (!L.includes(r.t)) L.unshift(r.t); return L.map(t => `<option value="${esc(t)}"${t === r.t ? ' selected' : ''}>${esc(t)}</option>`).join(''); })()}</select></label><span class="edlab">กำลังแก้ไขรายการเดิม ค่าเดิมจะเก็บไว้ในประวัติการแก้ไข</span><input id="edReason" placeholder="เหตุผลที่แก้ (เช่น พิมพ์ผิด)"><button class="btn-p sm" id="edSave">บันทึกการแก้ไข</button><button class="btn-o sm" id="edCancel">ยกเลิก</button><button class="btn-x sm" id="edVoid">ยกเลิกรายการนี้</button></div></td><td class="nob"></td></tr>`;
 }
 function editedEvent(c) {
-  const p = parseLine(editing.row, c), o = editing.e, n = { ...o };
-  for (const k of ['d', 't', 'ac', 'pos', 'act', 'ld', 'tsn', 'tso', 'csn', 'cso', 'sig', 'job', 'cert']) if (p.e[k]) n[k] = p.e[k]; else if (['act', 'ld', 'tsn', 'tso', 'csn', 'sig'].includes(k)) delete n[k];
-  n.note = p.e.note; n.raw = p.e.raw; return { n, used: p.used };
+  // เปลี่ยนเฉพาะช่องที่ผู้ใช้แก้จริง: เทียบผลอ่านของข้อความเดิมกับข้อความใหม่ ช่องที่ผลไม่ต่างคงค่าเดิมในสมุดไว้
+  // ประเภทรายการเปลี่ยนเมื่อเลือกจากช่อง "ประเภทรายการ" เท่านั้น ไม่เดาใหม่จากข้อความ
+  const o = editing.e, p0 = parseLine(editing.row0, c), p = parseLine(editing.row, c), n = { ...o }, NUM = ['act', 'ld', 'tsn', 'tso', 'csn', 'cso'];
+  n.t = editing.row.t; if (n.t !== o.t) { delete n.autoMove; delete n.autoAcc; }
+  const acc = c.kind !== 'ac' && n.t === 'เปลี่ยนชิ้นส่วน' && (!!o.accH || n.t !== o.t);
+  const vals = {}; for (const k of NUM) { const v = (o.accH || o)[k]; if (v !== undefined) vals[k] = v; }
+  const diff = k => (p0.e[k] || '') !== (p.e[k] || '');
+  for (const k of NUM) if (diff(k)) { if (p.e[k]) vals[k] = p.e[k]; else delete vals[k]; }
+  for (const k of ['ac', 'pos', 'sig', 'job', 'cert']) if (diff(k)) { if (p.e[k]) n[k] = p.e[k]; else if (k === 'sig') delete n[k]; }
+  n.d = diff('d') || !p0.e.d ? p.e.d : o.d;
+  for (const k of NUM) delete n[k]; delete n.accH; if (acc) n.accH = vals; else Object.assign(n, vals);
+  if (editing.row.txt !== editing.row0.txt) { n.note = p.e.note; n.raw = p.e.raw; }
+  return { n, used: diff('d') || diff('ac') ? p.used : [] };
 }
 function liveEdit() {
   const c = COMP[cur], el = $('#pre'); if (!el || !editing) return;
-  const { n, used } = editedEvent(c), c2 = { ...c, ev: c.ev.map(x => x === editing.e ? n : x) }, r = replay(c2), row = r.rows.find(x => x.e._src === n), u = c.unit;
+  const { n, used } = editedEvent(c); if (!n.d) { el.innerHTML = '<div class="flag crit">⚠ อ่านวันที่ไม่ออก ลองพิมพ์ 21 APR 26 หรือ 21/04/2569</div>'; return; }
+  const c2 = { ...c, ev: c.ev.map(x => x === editing.e ? n : x) }, r = replay(c2), row = r.rows.find(x => x.e._src === n), u = c.unit;
   const chip = (l, v) => `<span class="ck${v ? '' : ' no'}"><i>${l}</i>${v ? esc(v) : '–'}</span>`;
   el.innerHTML = `<div class="pline"><span class="arrow">หลังแก้ไข</span>${n.t ? `<span class="pill ${TCLS[n.t]}">${tagEn(n.t)}</span>` : ''}${chip('วันที่', n.d ? fmtD(n.d) : '')}${chip('อากาศยาน', n.ac ? 'บ.' + n.ac + (n.pos ? ' ' + n.pos : '') : '')}${chip('A/C time', n.act ? fmtH(parseH(n.act), u) : '')}${chip('L/D', n.ld)}${c.kind !== 'ac' ? chip('TSN', n.tsn ? (parseH(n.tsn) === 'UNK' ? 'UNK' : fmtH(parseH(n.tsn), u)) : '') + chip('TSO', n.tso ? fmtH(parseH(n.tso), u) : '') : ''}</div>
     ${used.map(x => `<div class="flag info">ℹ ${esc(x)}</div>`).join('')}${(row ? row.f : []).map(f => `<div class="flag ${f[0]}">${f[0] === 'info' ? 'ℹ' : '⚠'} ${esc(f[1])}</div>`).join('') || '<div class="flag ok">✓ สอดคล้องกับประวัติเดิม</div>'}`;
@@ -2044,7 +2079,7 @@ function renderCopy() {
     ${rows.map((x, i) => `<tr class="new" data-r="${i}"><td>${inp(i, 'd', '21 APR 26')}</td><td>${inp(i, 'act', '2183:30', 'c')}</td><td>${inp(i, 'ld', '1262', 'c')}</td><td>${inp(i, 'tsnc', isAC ? '' : '1017:20', 'c')}</td><td>${inp(i, 'tsoc', '', 'c')}</td><td>${inp(i, 'csnc', '', 'c')}</td><td><textarea data-f="txt" rows="2" placeholder="${i === fb ? 'เช่น ' + ex : ''}">${esc(rows[i].txt || '')}</textarea></td><td>${inp(i, 'sig', 'Yuthana S.')}</td><td class="nob"><button class="del" data-del="${i}" title="ลบบรรทัด">×</button></td></tr><tr class="parsed"><td colspan="8" id="pr${i}"></td><td class="nob"></td></tr>`).join('')}
    </tbody></table><div class="bkf"><button class="addrow" id="addRow">+ เพิ่มบรรทัด</button><span class="sub">${isAC ? 'สมุดอากาศยานไม่ใช้ช่อง TSN / TSO / CSN' : 'ช่องตัวเลขไม่บังคับ ถ้าข้อความมี A/C time, L/D, TSN, TSO ระบบอ่านจากข้อความได้'}</span></div></div>`;
   $('#types').innerHTML = '';
-  $('#fbody').innerHTML = `<div class="bookhd"><div class="sub">ตารางเดียวกันทุกเล่ม ทั้งเครื่องยนต์ ใบพัด และอากาศยาน กรอกต่อจากบรรทัดล่าสุด ตัวอักษรสีน้ำเงินจางคือรายการที่บันทึกไว้แล้ว</div><label class="file pgf">แนบรูปหน้าสมุด<input type="file" accept="image/*,application/pdf"></label></div>${page}
+  $('#fbody').innerHTML = `<div class="bookhd"><div class="sub">ตารางเดียวกันทุกเล่ม ทั้งเครื่องยนต์ ใบพัด และอากาศยาน กรอกต่อจากบรรทัดล่าสุด ตัวอักษรสีน้ำเงินจางคือรายการที่บันทึกไว้แล้ว</div><label class="file pgf">แนบรูปหน้าสมุด<input type="file" id="leFile" accept="image/*,application/pdf" multiple></label></div>${page}
    <div class="actions" style="margin-top:12px"><button class="btn-p" id="saveCopy">บันทึกลงสมุด</button><span class="sub">ข้อความต้นฉบับเก็บไว้ทั้งหมด ตัวเลขที่ระบบอ่านได้ใช้คำนวณชั่วโมง</span></div>`;
   $$('#fbody .lb [data-f]').forEach(el => el.addEventListener('input', () => { const i = +el.closest('tr').dataset.r; rows[i][el.dataset.f] = el.value; liveCopy(); }));
   $('#c_page')?.addEventListener('input', liveCopy);
@@ -2075,8 +2110,8 @@ function liveCopy() {
 
 // ---------- โหลดจาก MODEL ----------
 const T2S = { 'ตรวจ/ซ่อม': 'ตรวจซ่อม', 'เก็บรักษา': 'Preserve' }, S2T = { 'ตรวจซ่อม': 'ตรวจ/ซ่อม', 'Preserve': 'เก็บรักษา', 'บันทึกชั่วโมง': 'ตรวจ/ซ่อม', 'อื่นๆ': 'ตรวจ/ซ่อม' };
-const ALIAS_AC = { 'N120': '1546', 'FL146': '2011', 'FL147': '2011', 'FL650': '2013' };
-function acFrom(g) { g = cl(g).toUpperCase(); let m = g.match(/\b(\d{4,5})\b/); if (m) return m[1]; m = g.match(/\b(N\d{3}|FL-?\d{3})\b/); return m ? ALIAS_AC[m[1].replace('-', '')] || '' : ''; }
+const ALIAS_AC = AC_ALIAS;
+function acFrom(g) { g = cl(g).toUpperCase(); let m = g.match(/\bFL[-\s]?\d{3,4}\b/); if (m && ALIAS_AC[m[0].replace(/[-\s]/g, '')] && !/(^|[^\d-])(1[5-9]\d\d|2\d{3})\b/.test(g.replace(m[0], ''))) return ALIAS_AC[m[0].replace(/[-\s]/g, '')]; m = g.match(/\b(\d{4,5})\b/); if (m) return m[1]; m = g.match(/\bN\d{3}\b/); return m ? ALIAS_AC[m[0]] || '' : ''; }
 function posFrom(h, g) { const t = (cl(h) + ' ' + cl(g)).toUpperCase(); return /RH|STBD|NO\.?\s*2/.test(t) ? 'RH' : /LH|PORT|NO\.?\s*1/.test(t) ? 'LH' : ''; }
 function isoFrom(d) { d = cl(d); let m = d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (!m) return ''; let y = +m[3]; if (y > 2400) y -= 543; return `${y}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`; }
 // รายการเปลี่ยนอุปกรณ์ของเครื่อง (FCU, Starter ฯลฯ) = เก็บเป็นประวัติ ไม่นับเป็นการถอด/ติดตั้งตัวเครื่อง และไม่ใช้ชั่วโมงในแถวนั้นคำนวณ
@@ -2095,19 +2130,30 @@ function moveFromNote(t, note, ac) {
 function evFromRow(r) {
   const t = cl(r[2]); const e = { id: cl(r[17]), d: isoFrom(r[0]), t: S2T[t] || t || 'ตรวจ/ซ่อม', ac: acFrom(r[6]) || undefined, pos: posFrom(r[7], r[6]) || undefined,
     act: cl(r[8]) || undefined, ld: cl(r[9]) || undefined, tsn: cl(r[10]) || undefined, tso: cl(r[11]) || undefined, csn: cl(r[12]) || undefined, cso: cl(r[13]) || undefined,
-    note: cl(r[14]), raw: cl(r[14]), ref: cl(r[15]), sig: cl(r[16]) || undefined, file: cl(r[18]), by: cl(r[19]), at: cl(r[20]) };
+    note: cl(r[14]), raw: cl(r[14]), ref: cl(r[15]), sig: cl(r[16]) || undefined, row0: Array.from({ length: 17 }, (_, i) => cl(r[i])), file: cl(r[18]), by: cl(r[19]), at: cl(r[20]) };
+  { const m = e.note.match(/ศูนย์ซ่อม: ([^·]+)/); if (m) e.shop = m[1].trim(); }
   if (/ยกเลิก/.test(cl(r[21]))) e.void = 'ยกเลิกแล้ว';
   if (/ENGINE|PROPELLER/i.test(cl(r[1])) && !isAccRow(e.t, e.note, e.ac)) { const mv = moveFromNote(e.t, e.note, e.ac); if (mv) { e.autoMove = T2S[e.t] || e.t; e.t = mv; } }
   if (/ENGINE|PROPELLER/i.test(cl(r[1])) && isAccRow(e.t, e.note, e.ac)) {
     if (e.t !== 'เปลี่ยนชิ้นส่วน') e.autoAcc = e.t; e.t = 'เปลี่ยนชิ้นส่วน'; e.accH = {};
     for (const k of ['act', 'ld', 'tsn', 'tso', 'csn', 'cso']) { if (e[k] !== undefined) e.accH[k] = e[k]; delete e[k]; }
   }
-  try { const h = JSON.parse(cl(r[22]) || 'null'); if (Array.isArray(h) && h.length) { e.hist = h.filter(x => x.old).map(x => ({ at: x.at, by: x.by, old: x.old + (x.reason ? ` (เหตุผล: ${x.reason})` : '') })); const v = h.find(x => x.action === 'ยกเลิก'); if (v) e.void = `${v.reason || ''} · ${v.by || ''}`; if (!e.hist.length) delete e.hist; } } catch (x) { }
+  try { const h = JSON.parse(cl(r[22]) || 'null'); if (Array.isArray(h) && h.length) { e.hist = h.filter(x => x.old).map(x => ({ at: x.at, by: x.by, old: (typeof x.old === 'object' ? Object.entries(x.old).map(([k, v]) => k + ': ' + v).join(', ') : x.old) + (x.reason ? ` (เหตุผล: ${x.reason})` : '') })); const v = h.find(x => x.action === 'ยกเลิก'); if (v) e.void = `${v.reason || ''} · ${v.by || ''}`; if (!e.hist.length) delete e.hist; } } catch (x) { }
   return e;
 }
 // รอบ Overhaul ตามแบบเครื่องยนต์ ใช้เมื่อแท็บเครื่องยนต์ไม่มีค่า (เช่น ช่องว่างหรือ gviz อ่านไม่ได้)
 const TBO_BY_MODEL = [[/PT6A-?65SC/i, 6000]];
 const tboOf = m => { m = cl(m); for (const [re, h] of TBO_BY_MODEL) if (re.test(m)) return h; return null; };
+// รายการที่บันทึก/แก้ในหน้านี้ ซ้อนทับข้อมูลที่โหลดจากชีต เพื่อไม่ให้หายจากจอเมื่อระบบสร้างข้อมูลใหม่
+const SESS = { add: [], ed: [] };
+function bookRows() {
+  const L = (MODEL.logbook || []).slice(1).map(r => r), at = new Map(); L.forEach((r, i) => { const id = cl(r[17]); if (id) at.set(id, i); });
+  for (const r of SESS.add) if (!at.has(r[17])) { at.set(r[17], L.length); L.push(r); }
+  const ops = [...SESS.ed.filter(x => x.t >= (MODEL._t || 0)), ...pending().filter(p => p.action === 'edit' || p.action === 'void')];
+  for (const p of ops) { const i = at.get(p.id); if (i === undefined) continue; const r = L[i].slice(); while (r.length < 23) r.push('');
+    if (p.action === 'edit') p.row.forEach((v, j) => r[j] = v); else r[21] = 'ยกเลิก'; L[i] = r; }
+  return L;
+}
 let loadedFor = null;
 function load() {
   if (loadedFor === MODEL) return; loadedFor = MODEL; COMP = {}; DAILY = {}; ACH = null; SUPC = null; for (const k in PROF) delete PROF[k];
@@ -2128,7 +2174,7 @@ function load() {
   if (MODEL.eng?.length) { const H = hd(MODEL.eng, 'eng'); MODEL.eng.slice(1).forEach(r => addComp('eng', r, H)); }
   if (MODEL.prop?.length) { const H = hd(MODEL.prop, 'prop'); MODEL.prop.slice(1).forEach(r => addComp('prop', r, H)); }
   for (const id of FLEET) { const a = types[id]; COMP['AC' + id] = { book: 'std', kind: 'ac', acid: id, sn: (a.prefix || 'บ.') + id, model: a.type, img: imgKey(a.type), unit: DAILY[id]?.unit || 'hm', master: [['แบบ', a.type], ...(() => { const ri = typeof regInfo === 'function' ? regInfo(id) : {}; return [['S/N', ri.sn || '–'], ['เข้าประจำการ', ri.svc ? `${ri.inService} (อายุประจำการ ${ageTxt(ri.svcM)})` : (ri.inService || '–')], ...(ri.builtY ? [['ปีที่ผลิต', `${ri.builtY + 543} (อายุเครื่อง ${ri.builtAge} ปี)`]] : []), ['ราคาที่จัดซื้อ', ri.price ? (priceNum(ri.price) ? priceTxt(ri.price) + ' บาท' : ri.price) : '–'], ['หมายเลขครุภัณฑ์', ri.asset || '–'], ['เลขที่สัญญา', ri.contract || '–']]; })(), ['ชั่วโมงบินล่าสุด', DAILY[id] ? `${fmtH(DAILY[id].h, DAILY[id].unit)} (รายงานประจำวัน ${fmtD(DAILY[id].d)})` : '–']], src: 'ไฟล์สมุดประวัติ (ประเภท AIRCRAFT) และแท็บ Log ของรายงานประจำวัน', ev: [] }; }
-  for (const r of (MODEL.logbook || []).slice(1)) {
+  for (const r of bookRows()) {
     if (!r.some(x => cl(x))) continue; const kind = { ENGINE: 'eng', PROPELLER: 'prop', AIRCRAFT: 'ac' }[cl(r[1]).toUpperCase()]; if (!kind) continue;
     const e = evFromRow(r); if (!e.d) continue;
     // เครื่องบิน: ใช้หมายเลขในคอลัมน์ G (อากาศยาน) ก่อน S/N เพราะ S/N บางแบบมีเลข 4 หลักอยู่ข้างใน เช่น 408-0052 ของ SkyCourier
@@ -2141,9 +2187,10 @@ function load() {
   for (const c of Object.values(COMP)) if (c.kind !== 'ac' && c.ev.some(e => /\./.test(e.act || '') && !/:/.test(e.act || ''))) c.unit = 'dec';
   for (const p of pending()) for (const x of p.rows) { const c = COMP[x.k]; if (c && !c.ev.some(e => e.id === x.e.id)) { c.ev.push(x.e); saved.push(x.e); } }
   if (!COMP[cur]) cur = Object.keys(COMP).find(k => COMP[k].ev.length) || Object.keys(COMP)[0];
+  if (editing) { const x = COMP[cur] && COMP[cur].ev.find(e => e.id === editing.e.id); if (x) editing.e = x; }
 }
 // ---------- เขียนลงชีตผ่าน Apps Script ----------
-const LS = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
+const LS = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
 const pending = () => LS.get('le_queue', []);
 const userName = () => LS.get('le_user', {}).name || 'ยังไม่ระบุชื่อ';
 const ddmmyyyy = iso => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
@@ -2153,52 +2200,86 @@ function toRow(c, e) {
 }
 async function post(payload) {
   const u = LS.get('le_user', {}); const r = await fetch(CONFIG.writeUrl, { method: 'POST', body: JSON.stringify({ ...payload, user: u.name || '', pin: u.pin || '' }) });
-  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'บันทึกไม่สำเร็จ'); return j;
+  const j = await r.json(); if (!j.ok) throw Object.assign(new Error(j.error || 'บันทึกไม่สำเร็จ'), { server: true }); return j;
 }
-let flushing = false;
+let flushing = false, inflight = null, lastErr = '';
+const FILES = new Map();   // ไฟล์แนบที่ใหญ่เกินพื้นที่ของเบราว์เซอร์ เก็บในหน่วยความจำจนส่งเสร็จ
+const newKey = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const setItem = (key, fn) => { const q = pending(), i = q.findIndex(p => p.key === key); if (i >= 0) { const r = fn(q[i]); if (r === null) q.splice(i, 1); LS.set('le_queue', q); } };
 async function flush() {
-  if (!CONFIG.writeUrl || flushing) return; flushing = true;
+  if (!CONFIG.writeUrl || flushing) return; flushing = true; lastErr = ''; let sent = 0; const tried = new Set();
   try {
-    let q = pending();
-    while (q.length) {
-      const p = q[0];
-      const j = await post(p.action === 'append' ? { action: 'append', rows: p.rows.map(x => x.row), files: p.files || [] } : p);
-      if (p.action === 'append') p.rows.forEach((x, i) => { for (const c of Object.values(COMP)) { const e = c.ev.find(e => e.id === x.e.id); if (e) { e.id = j.ids[i]; delete e.pending; if (j.files && j.files[i]) e.file = j.files[i]; } } });
-      q.shift(); LS.set('le_queue', q);
+    { const q = pending(); if (q.some(p => !p.key)) { q.forEach(p => p.key ||= newKey()); LS.set('le_queue', q); } }
+    // อ่านคิวใหม่ทุกรอบ รายการที่บันทึกเพิ่มระหว่างส่งจึงไม่หาย
+    for (;;) {
+      const p = pending().find(x => !tried.has(x.key)); if (!p) break; tried.add(p.key); inflight = p; let j;
+      try { j = await post(p.action === 'append' ? { action: 'append', key: p.key, rows: p.rows.map(x => x.row), files: FILES.get(p.key) || p.files || [] } : { action: p.action, id: p.id, row: p.row, keep: p.keep, reason: p.reason }); }
+      catch (err) { inflight = null; lastErr = String(err.message || err); setItem(p.key, x => { x.err = lastErr; });
+        if (!err.server || /PIN|ผู้บันทึก/.test(lastErr)) break; continue; } // ชีตปฏิเสธเฉพาะรายการนี้: ส่งรายการถัดไปต่อ
+      if (p.action === 'append') p.rows.forEach((x, i) => {
+        for (const c of Object.values(COMP)) { const e = c.ev.find(e => e.id === x.e.id); if (e) { e.id = j.ids[i]; delete e.pending; e.row0 = x.row; if (j.files && j.files[i]) e.file = j.files[i]; } }
+        SESS.add.push([...x.row, j.ids[i], (j.files && j.files[i]) || '', x.e.by || '', '', 'ใช้งาน', '']); });
+      else SESS.ed.push({ ...p, t: Date.now() });
+      inflight = null; FILES.delete(p.key); setItem(p.key, () => null); sent++;
     }
-    banner(); toast('ส่งเข้าชีตเรียบร้อย');
-  } catch (err) { banner(String(err.message || err)); }
-  finally { flushing = false; if (ROOT() && !ROOT().hidden) renderAll(); }
+    banner(lastErr); if (sent) toast(lastErr ? `ส่งเข้าชีตแล้ว ${sent} ชุด · ยังไม่สำเร็จ ${pending().length} ชุด` : 'ส่งเข้าชีตเรียบร้อย');
+  } finally { flushing = false; inflight = null; if (ROOT() && !ROOT().hidden && sent) renderAll(true); }
 }
-function enqueue(item) { const q = pending(); q.push(item); LS.set('le_queue', q); banner(); flush(); }
+function enqueue(item) {
+  item.key = newKey(); const q = pending(); q.push(item);
+  if (!LS.set('le_queue', q)) { if (item.files && item.files.length) { FILES.set(item.key, item.files); item.files = []; } if (!LS.set('le_queue', q)) { FILES.delete(item.key); toast('พื้นที่เก็บของเบราว์เซอร์เต็มหรือถูกปิด จึงยังบันทึกไม่ได้'); return false; } }
+  banner(); flush(); return true;
+}
 function banner(err) {
-  const n = pending().length, el = $('#leBanner'); if (!el) return;
+  const n = pending().length, el = $('#leBanner'); if (!el) return; err = err || (n && !flushing ? lastErr : '');
   if (!CONFIG.writeUrl) { el.className = 'lebn warn'; el.innerHTML = `<b>ยังไม่ได้เชื่อมช่องทางเขียนลงชีต</b> รายการที่บันทึกจะเก็บไว้ในเบราว์เซอร์เครื่องนี้ก่อน${n ? ` (รอส่ง ${n} ชุด)` : ''} และส่งเข้าชีตเองเมื่อใส่ URL ของ Apps Script ใน CONFIG.writeUrl`; return; }
-  if (err) { el.className = 'lebn crit'; el.innerHTML = `<b>ส่งเข้าชีตไม่สำเร็จ:</b> ${esc(err)} · รอส่ง ${n} ชุด <button class="btn-o sm" id="leRetry">ลองอีกครั้ง</button>`; return; }
-  el.className = n ? 'lebn warn' : 'lebn ok'; el.innerHTML = n ? `กำลังส่งเข้าชีต ${n} ชุด…` : `เชื่อมกับ Google Sheet แล้ว · ผู้บันทึก <b>${esc(userName())}</b> <button class="btn-t sm" id="leWho">เปลี่ยน</button>`;
+  if (err) { el.className = 'lebn crit'; el.innerHTML = `<b>ส่งเข้าชีตไม่สำเร็จ:</b> ${esc(err)} · รอส่ง ${n} ชุด <button class="btn-o sm" id="leRetry">ลองอีกครั้ง</button> <button class="btn-t sm" id="leWho">เปลี่ยนผู้บันทึก</button>`; return; }
+  el.className = n ? 'lebn warn' : 'lebn ok'; el.innerHTML = n ? `กำลังส่งเข้าชีต ${n} ชุด… อย่าเพิ่งปิดหน้านี้` : `เชื่อมกับ Google Sheet แล้ว · ผู้บันทึก <b>${esc(userName())}</b> <button class="btn-t sm" id="leWho">เปลี่ยน</button>`;
 }
-function readFile(f) { return new Promise(res => { if (!f) return res(null); const r = new FileReader(); r.onload = () => res({ name: f.name, mime: f.type || 'application/octet-stream', b64: String(r.result).split(',')[1] }); r.readAsDataURL(f); }); }
+async function readFile(f) {
+  let blob = f, name = f.name;
+  if (/^image\/(jpeg|png|webp)$/.test(f.type) && f.size > 6e5) try { // ย่อรูปถ่ายก่อนส่ง
+    const b = await createImageBitmap(f), k = Math.min(1, 2200 / Math.max(b.width, b.height)), cv = document.createElement('canvas'); cv.width = Math.round(b.width * k); cv.height = Math.round(b.height * k);
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(b, 0, 0, cv.width, cv.height);
+    const o = await new Promise(r => cv.toBlob(r, 'image/jpeg', .85)); if (o && o.size < f.size) { blob = o; name = name.replace(/\.\w+$/, '') + '.jpg'; } } catch (e) { }
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res({ name, mime: blob.type || 'application/octet-stream', b64: String(r.result).split(',')[1] }); r.onerror = () => rej(new Error('อ่านไฟล์แนบไม่ได้: ' + f.name)); r.readAsDataURL(blob); });
+}
+const fileLinks = e => String(e.file || '').split(/\s+/).filter(u => /^https:\/\//.test(u)).map((u, i) => `<div class="sub"><a href="${esc(u)}" target="_blank" rel="noopener">ไฟล์แนบ${i ? ' ' + (i + 1) : ''}</a></div>`).join('');
+const busyP = id => !!(inflight && (inflight.rows || []).some(x => x.e.id === id)); // รายการนี้กำลังส่งอยู่
 function needUser() { const u = LS.get('le_user', {}); if (u.name) return false; $('#leLogin').hidden = false; $('#leName').focus(); return true; }
+let committing = false;
 async function commitNew(c, evs) {
-  if (needUser()) return false;
-  const f = await readFile($('#leFile')?.files?.[0]); const tag = 'P' + Date.now();
-  const rows = evs.map((e, i) => { e.id = `${tag}-${i}`; e.pending = true; e.by = userName(); c.ev.push(e); saved.push(e); return { k: keyOf(c), e, row: toRow(c, e) }; });
-  enqueue({ action: 'append', rows, files: f ? [f] : [] });
-  return true;
+  if (needUser() || committing) return false; committing = true;
+  try {
+    const fs = [...(($('#leFile') || $('#f_file') || {}).files || [])];
+    if (fs.reduce((a, f) => a + f.size, 0) > 30e6) { toast('ไฟล์แนบรวมกันเกิน 30 MB'); return false; }
+    let files = []; try { files = await Promise.all(fs.map(readFile)); } catch (e) { toast(e.message); return false; }
+    const tag = 'P' + Date.now(), k = keyOf(c) || cur;
+    const rows = evs.map((e, i) => { e.id = `${tag}-${i}`; e.pending = true; e.by = userName(); return { k, e, row: toRow(c, e) }; });
+    if (!enqueue({ action: 'append', rows, files })) return false;
+    const tgt = COMP[k] || c; for (const e of evs) { if (!tgt.ev.some(x => x.id === e.id)) tgt.ev.push(e); saved.push(e); }
+    return true;
+  } finally { committing = false; }
 }
 function commitEdit(c, o, n, reason) {
   if (needUser()) return false;
+  if (!n.d) { toast('อ่านวันที่ไม่ออก จึงยังไม่บันทึก'); return false; }
+  if (busyP(o.id)) { toast('รายการนี้กำลังส่งเข้าชีต รอสักครู่แล้วกดอีกครั้ง'); return false; }
+  const a = toRow(c, o), b = toRow(c, n), src = o.row0 || a, row = b.map((v, i) => v === a[i] ? src[i] : v), keep = b.map((v, i) => v === a[i] ? i : -1).filter(i => i >= 0); // ช่องที่ไม่ได้แก้คงค่าเดิมในชีต เช่น P/N
+  if (keep.length === b.length) { toast('ไม่มีอะไรเปลี่ยน'); return true; }
+  const isP = String(o.id).startsWith('P');
+  if (!isP && !enqueue({ action: 'edit', id: o.id, row, keep, reason })) return false;
   const old = `${bookDate(o.d)} | ${o.act || '–'} | ${o.ld || '–'} | ${o.tsn || '–'} | ${o.tso || '–'} | ${o.raw || o.note}`;
-  const id = o.id; Object.keys(o).forEach(k => delete o[k]); Object.assign(o, n, { id, hist: [...(n.hist || []), { at: new Date().toLocaleString('th-TH'), by: userName(), old: old + (reason ? ` (เหตุผล: ${reason})` : '') }] });
-  if (String(id).startsWith('P')) { const q = pending(); for (const p of q) for (const x of p.rows || []) if (x.e.id === id) { x.e = o; x.row = toRow(c, o); } LS.set('le_queue', q); }
-  else enqueue({ action: 'edit', id, row: toRow(c, o), reason });
+  const id = o.id; Object.keys(o).forEach(k => delete o[k]); Object.assign(o, n, { id, row0: row, hist: [...(n.hist || []), { at: new Date().toLocaleString('th-TH'), by: userName(), old: old + (reason ? ` (เหตุผล: ${reason})` : '') }] });
+  if (isP) { const q = pending(); for (const p of q) for (const x of p.rows || []) if (x.e.id === id) { x.e = o; x.row = row; } LS.set('le_queue', q); }
   return true;
 }
 function commitVoid(c, o, reason) {
   if (needUser()) return false;
+  if (busyP(o.id)) { toast('รายการนี้กำลังส่งเข้าชีต รอสักครู่แล้วกดอีกครั้ง'); return false; }
+  if (String(o.id).startsWith('P')) { const q = pending().map(p => p.rows ? { ...p, rows: p.rows.filter(x => x.e.id !== o.id) } : p).filter(p => p.action !== 'append' || p.rows.length); LS.set('le_queue', q); c.ev.splice(c.ev.indexOf(o), 1); }
+  else if (!enqueue({ action: 'void', id: o.id, reason })) return false;
   o.void = `${reason} · ${userName()}`;
-  if (String(o.id).startsWith('P')) { const q = pending().map(p => ({ ...p, rows: (p.rows || []).filter(x => x.e.id !== o.id) })).filter(p => p.action !== 'append' || p.rows.length); LS.set('le_queue', q); c.ev.splice(c.ev.indexOf(o), 1); }
-  else enqueue({ action: 'void', id: o.id, reason });
   return true;
 }
 
@@ -2217,16 +2298,18 @@ function onClick(ev) {
   else if (b.id === 'edVoid') { const why = $('#edReason').value.trim(); if (!why) { toast('กรอกเหตุผลก่อนยกเลิกรายการ'); $('#edReason').focus(); return; } if (commitVoid(COMP[cur], editing.e, why)) { editing = null; renderAll(); toast('ยกเลิกรายการแล้ว ยังเห็นในสมุดเป็นตัวขีดฆ่า และไม่นำไปคำนวณ'); } }
   else if (b.id === 'pgAll') { showAll = !showAll; renderCopy(); }
   else if (b.dataset.del !== undefined) { const rows = seedRows(cur); rows.splice(+b.dataset.del, 1); if (!rows.length) rows.push(blank(COMP[cur])); renderCopy(); }
-  else if (b.id === 'saveCopy') { const c = COMP[cur]; const evs = seedRows(cur).map(r => parseLine(r, c).e).filter(e => e.d && e.t); if (!evs.length) return; commitNew(c, evs).then(ok => { if (!ok) return; copyRows[cur] = [blank(c), blank(c), blank(c)]; renderAll(); toast(`บันทึก ${evs.length} บรรทัดแล้ว`); }); }
-  else if (b.id === 'leLoginOk') { const name = $('#leName').value.trim(); if (!name) return $('#leName').focus(); LS.set('le_user', { name, pin: $('#lePin').value.trim() }); $('#leLogin').hidden = true; banner(); renderForm(); toast(`ผู้บันทึก: ${name} กดบันทึกอีกครั้ง`); }
+  else if (b.id === 'saveCopy') { const c = COMP[cur], k0 = cur; const L = seedRows(cur).filter(r => Object.values(r).some(v => String(v || '').trim())).map(r => ({ r, e: parseLine(r, c).e })); const ok = L.filter(x => x.e.d && x.e.t), bad = L.filter(x => !(x.e.d && x.e.t)); if (!ok.length) return;
+    commitNew(c, ok.map(x => x.e)).then(done => { if (!done) return; copyRows[k0] = [...bad.map(x => x.r), blank(c), blank(c)]; renderAll(); toast(`บันทึก ${ok.length} บรรทัดแล้ว${bad.length ? ` · อีก ${bad.length} บรรทัดอ่านไม่ออก ยังอยู่ในตารางให้แก้` : ''}`); }); }
+  else if (b.id === 'leLoginOk') { const name = $('#leName').value.trim(); if (!name) return $('#leName').focus(); LS.set('le_user', { name, pin: $('#lePin').value.trim() }); $('#leLogin').hidden = true; banner(); if (pending().length) flush(); toast(`ผู้บันทึก: ${name} กดบันทึกอีกครั้ง`); }
   else if (b.id === 'leWho') { $('#leLogin').hidden = false; $('#leName').value = LS.get('le_user', {}).name || ''; }
   else if (b.id === 'leRetry') flush();
 }
 function toast(m) { const t = $('#leToast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3800); }
-function renderAll() { renderPicker(); renderComp(); renderForm(); const c = COMP[cur]; if (c && $('#leBack')) { const lv = { eng: ['engines', 'เครื่องยนต์'], prop: ['props', 'ใบพัด'], ac: ['fleet', 'อากาศยาน'] }[c.kind]; if (mode === 'rec') { $('#leBack').dataset.view = 'book'; $('#leBack').textContent = '← ดูสมุด ' + c.sn; $('#leCrumb').textContent = `บันทึกสมุด › ${lv[1]} ${c.sn}`; } else { $('#leBack').dataset.view = lv[0]; $('#leBack').textContent = '← กลับไปรายการ' + lv[1]; $('#leCrumb').textContent = `${lv[1]} › ${c.sn}`; } } }
+let dirty = false, formFor = '';   // กำลังพิมพ์ค้างอยู่: การโหลด/ส่งเบื้องหลังต้องไม่ล้างฟอร์ม
+function renderAll(soft) { renderPicker(); renderComp(); if (!(soft && dirty && formFor === cur + '|' + mode && $('#fbody').innerHTML)) { renderForm(); dirty = false; formFor = cur + '|' + mode; } const c = COMP[cur]; if (c && $('#leBack')) { const lv = { eng: ['engines', 'เครื่องยนต์'], prop: ['props', 'ใบพัด'], ac: ['fleet', 'อากาศยาน'] }[c.kind]; if (mode === 'rec') { $('#leBack').dataset.view = 'book'; $('#leBack').textContent = '← ดูสมุด ' + c.sn; $('#leCrumb').textContent = `บันทึกสมุด › ${lv[1]} ${c.sn}`; } else { $('#leBack').dataset.view = lv[0]; $('#leBack').textContent = '← กลับไปรายการ' + lv[1]; $('#leCrumb').textContent = `${lv[1]} › ${c.sn}`; } } }
 let bound = false, mode = 'view';
 return {
-  render(m) { mode = m || 'view'; ROOT().classList.toggle('m-rec', mode === 'rec'); ROOT().classList.toggle('m-view', mode !== 'rec'); load(); if (!COMP[cur]) cur = Object.keys(COMP).sort((a, b) => COMP[b].ev.length - COMP[a].ev.length)[0]; if (!bound) { bound = true; ROOT().addEventListener('click', onClick); $('#leQ').addEventListener('input', e => { q = e.target.value; renderPicker(); }); } banner(); renderAll(); if (pending().length) flush(); },
+  render(m) { mode = m || 'view'; ROOT().classList.toggle('m-rec', mode === 'rec'); ROOT().classList.toggle('m-view', mode !== 'rec'); load(); if (!COMP[cur]) cur = Object.keys(COMP).sort((a, b) => COMP[b].ev.length - COMP[a].ev.length)[0]; if (!bound) { bound = true; ROOT().addEventListener('click', onClick); ROOT().addEventListener('input', e => { if (e.target.closest('#fbody')) dirty = true; }); $('#leQ').addEventListener('input', e => { q = e.target.value; renderPicker(); }); } banner(); renderAll(true); if (pending().length) flush(); },
   open(sn) { load(); const k = COMP[normSN(sn)] ? normSN(sn) : COMP['AC' + sn] ? 'AC' + sn : null; if (k) { cur = k; ftype = null; editing = null; showAll = false; } },
   invalidate() { loadedFor = null; },
   superseded() { load(); return superseded(); },
@@ -6911,13 +6994,21 @@ function acImg(a, cls = 'acimg') {
   const k = imgKey(a.type);
   return k && IMG[k] ? `<img class="${cls}" src="${IMG[k]}" alt="${esc(a.type)}" loading="lazy">` : `<span class="${cls} silbox" title="${esc(a.type)}">${SIL[a.kind === 'heli' ? 'heli' : 'plane']}</span>`;
 }
+// ชั่วโมงบินที่เพิ่มระหว่างรายงาน: นับยอดที่ลงย้อนหลังทีเดียวหลายสิบชั่วโมงด้วย · ข้ามค่าที่พิมพ์ผิดชั่วคราว (ต่างเกิน 100 ชม.) · ค่าที่แก้ลดลงถาวรหักออก
+function flyStepper() {
+  const st = {};
+  return (id, h, d) => { const s = st[id]; if (!s) { st[id] = { m: h, d, bad: 0 }; return 0; }
+    const x = h - s.m, lim = Math.max(100, 24 * (d - s.d) / 864e5);
+    if (Math.abs(x) > lim) { if (++s.bad > 5) { s.m = h; s.d = d; s.bad = 0; } return 0; }
+    if (x < -0.01) { if (++s.bad > 5) { s.m = h; s.d = d; s.bad = 0; return x; } return 0; } // แก้ลดลงถาวร: หักออก
+    s.bad = 0; s.d = d; s.m = h; return x; };
+}
 function monthlyHours(id, n = 12) {
-  const out = new Map(); let prev = null;
+  const out = new Map(), step = flyStepper();
   for (const s of MODEL.snaps) { const x = s.fleet.find(z => z.id === id); if (!x || x.hours === null) { continue; }
-    if (prev !== null && x.hours > prev && x.hours - prev < 24) { const k = s.d.getFullYear() * 12 + s.d.getMonth(); out.set(k, (out.get(k) || 0) + x.hours - prev); }
-    prev = x.hours; }
+    const v = step(id, x.hours, s.d); if (v) { const k = s.d.getFullYear() * 12 + s.d.getMonth(); out.set(k, (out.get(k) || 0) + v); } }
   const last = MODEL.snaps.at(-1).d; const lk = last.getFullYear() * 12 + last.getMonth();
-  return Array.from({ length: n }, (_, i) => { const k = lk - n + 1 + i; return { k, h: out.get(k) || 0 }; });
+  return Array.from({ length: n }, (_, i) => { const k = lk - n + 1 + i; return { k, h: Math.max(0, out.get(k) || 0) }; });
 }
 const mLabel = k => `${TH_MON[k % 12]} ${String((Math.floor(k / 12) + 543) % 100).padStart(2, '0')}`;
 const mShort = (k, i) => i === 0 || k % 12 === 0 ? `${TH_MON[k % 12]}${String((Math.floor(k / 12) + 543) % 100).padStart(2, '0')}` : TH_MON[k % 12];
@@ -7286,8 +7377,8 @@ const ICO = {
   mute: 'M20 6h-4V4c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v2H4v2h1l1 13c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2l1-13h1zM10 4h4v2h-4z'
 };
 function fleetMonthly(n) {
-  const S = MODEL.snaps, fx = new Map(), hx = new Map(), prev = {};
-  for (const s of S) { const k = s.d.getFullYear() * 12 + s.d.getMonth(); for (const x of s.fleet) { if (x.hours === null) continue; const p = prev[x.id]; if (p !== undefined && x.hours > p && x.hours - p < 24) { const m = x.kind === 'heli' ? hx : fx; m.set(k, (m.get(k) || 0) + x.hours - p); } prev[x.id] = x.hours; } }
+  const S = MODEL.snaps, fx = new Map(), hx = new Map(), step = flyStepper();
+  for (const s of S) { const k = s.d.getFullYear() * 12 + s.d.getMonth(); for (const x of s.fleet) { if (x.hours === null) continue; const v = step(x.id, x.hours, s.d); if (v) { const m = x.kind === 'heli' ? hx : fx; m.set(k, (m.get(k) || 0) + v); } } }
   const lk = S.at(-1).d.getFullYear() * 12 + S.at(-1).d.getMonth(); let ks = Array.from({ length: n }, (_, i) => lk - n + 1 + i).filter(k => k >= S[0].d.getFullYear() * 12 + S[0].d.getMonth()); while (ks.length && !(fx.get(ks[0]) || hx.get(ks[0]))) ks.shift();
   return { ks, fx, hx };
 }
@@ -7533,7 +7624,7 @@ async function agSend(action) {
   const f = $('#agForm'), msg = $('#agMsg'); const row = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => (f.elements['f' + i]?.value || '').trim());
   const who = f.elements.who.value.trim(), pin = f.elements.pin.value.trim();
   if (!who) { msg.className = 'ag-msg err'; msg.textContent = 'กรุณาระบุชื่อผู้แก้ไข'; f.elements.who.focus(); return; }
-  if (action !== 'regDelete') { if (!/^\d{3,6}$/.test(row[0])) { msg.className = 'ag-msg err'; msg.textContent = 'หมายเลขอากาศยานต้องเป็นตัวเลข 3–6 หลัก'; return; }
+  if (action !== 'regDelete') { if (!/^\d{4,5}$/.test(row[0])) { msg.className = 'ag-msg err'; msg.textContent = 'หมายเลขอากาศยานต้องเป็นตัวเลข 4–5 หลัก'; return; }
     if (!row[2]) { msg.className = 'ag-msg err'; msg.textContent = 'กรุณาระบุแบบอากาศยาน'; return; }
     if (row[4] && !parseDate(row[4])) { msg.className = 'ag-msg err'; msg.textContent = 'วันที่เข้าประจำการต้องเป็น วว/ดด/ปปปป เช่น 18/11/2558'; return; }
     if (row[0] !== (AGE.edit || '') && MODEL.reg[row[0]]) { msg.className = 'ag-msg err'; msg.textContent = `มีหมายเลข ${row[0]} ในทะเบียนแล้ว`; return; } }
@@ -7554,7 +7645,8 @@ async function agSend(action) {
 // ---------- ทะเบียนเครื่องยนต์ / ใบพัด: เพิ่ม / แก้ไข / ลบ (ผ่าน Apps Script แท็บ "เครื่องยนต์" "ใบพัด") ----------
 // เก็บเฉพาะข้อมูลประจำชิ้น (แบบ S/N สถานะ รอบ Overhaul หมายเหตุ) ส่วนติดตั้งที่ลำไหน ระบบดูจากสมุดประวัติเท่านั้น
 const CPE = { kind: 'eng', edit: null, delArm: false };
-const CPCOL = { eng: { n: 14, note: 13, f: [2, 3, 4, 5, 6] }, prop: { n: 9, note: 8, f: [2, 3, 4, 5, 6, 7] } };
+// สถานะ จำนวน/วันที่ Overhaul และชั่วโมง เป็นสูตรในชีตที่คำนวณจากสมุดประวัติ จึงไม่ส่งไปเขียนทับ
+const CPCOL = { eng: { n: 14, note: 13, f: [2, 3, 5] }, prop: { n: 9, note: 8, f: [2, 3, 5] } };
 const cpKey = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const cpRows = kind => (kind === 'eng' ? MODEL.eng : MODEL.prop) || [];
 const cpFind = (kind, sn) => cpRows(kind).slice(1).find(r => cpKey(clean(r[3])) === cpKey(sn));
@@ -7569,7 +7661,7 @@ function cpOpen(kind, sn) {
   f.elements.c5.placeholder = isE ? 'เช่น 3600' : 'เช่น 3000 FH / 6 Y';
   $('#cpL6').firstChild.textContent = isE ? 'Overhaul แล้ว (ครั้ง)' : 'วันที่ติดตั้ง/Overhaul ล่าสุด';
   f.elements.c6.placeholder = isE ? 'เช่น 0 หรือ N/A' : 'วว/ดด/ปปปป (พ.ศ.)';
-  $('#cpL7').hidden = isE;
+  for (const k of ['c4', 'c6', 'c7']) f.elements[k].closest('label').style.display = 'none';
   for (const i of [2, 3, 5, 6, 7]) f.elements['c' + i].value = sn ? clean(r[i] ?? '') : '';
   if (isE) f.elements.c7.value = '';
   f.elements.c4.value = cur || 'ยังไม่มีในสมุด';
@@ -7578,7 +7670,7 @@ function cpOpen(kind, sn) {
   const u = AGLS.get('le_user', {}); f.elements.who.value = u.name || ''; f.elements.pin.value = u.pin || '';
   $('#cpModels').innerHTML = [...new Set(cpRows(kind).slice(1).map(x => clean(x[2])).filter(Boolean))].sort().map(m => `<option value="${esc(m)}">`).join('');
   $('#cpDlgT').textContent = sn ? `แก้ไข${name} ${sn}` : `เพิ่ม${name}ในทะเบียน`;
-  $('#cpHint').textContent = `ติดตั้งที่อากาศยานลำไหน/ตำแหน่งใด ไม่ต้องกรอกที่นี่ ระบบจับคู่จากสมุดประวัติ (บันทึกสมุด → ติดตั้ง) · เพิ่มแล้วไปลงสมุดประวัติของ S/N นี้ต่อได้ที่เมนู บันทึกสมุด`;
+  $('#cpHint').textContent = `ติดตั้งที่อากาศยานลำไหน/ตำแหน่งใด ไม่ต้องกรอกที่นี่ ระบบจับคู่จากสมุดประวัติ (บันทึกสมุด → ติดตั้ง) · สถานะ ชั่วโมง และวันที่ Overhaul คำนวณจากสมุดประวัติเช่นกัน · เพิ่มแล้วไปลงสมุดประวัติของ S/N นี้ต่อได้ที่เมนู บันทึกสมุด`;
   $('#cpDel').hidden = !sn; $('#cpDel').textContent = `ลบ${name}นี้ออกจากทะเบียน`; $('#cpMsg').textContent = ''; $('#cpMsg').className = 'ag-msg';
   $('#cpDlg').showModal();
 }
@@ -7592,7 +7684,7 @@ async function cpSend(action) {
     if (!cells[3]) { err('กรุณาระบุ S/N'); return; }
     if (!cells[2]) { err('กรุณาระบุแบบ' + (isE ? 'เครื่องยนต์' : 'ใบพัด')); return; }
     if (cpKey(cells[3]) !== cpKey(CPE.edit || '') && cpFind(kind, cells[3])) { err(`มี S/N ${cells[3]} ในทะเบียนแล้ว`); return; }
-    if (!isE) for (const i of [6, 7]) if (cells[i] && !parseDate(cells[i])) { err('วันที่ต้องเป็น วว/ดด/ปปปป เช่น 18/11/2568'); return; }
+    if (isE && cells[5]) { const m = cells[5].replace(/,/g, '').match(/^(\d{3,5})\s*(FH|HRS?|ชม\.?)?$/i); if (!m) { err('รอบ Overhaul ของเครื่องยนต์ต้องเป็นตัวเลขชั่วโมง เช่น 3600'); return; } cells[5] = m[1]; }
   }
   if (!CONFIG.writeUrl) { err('ยังไม่ได้ตั้ง URL ของ Apps Script'); return; }
   AGLS.set('le_user', { ...AGLS.get('le_user', {}), name: who, pin });
@@ -7603,7 +7695,7 @@ async function cpSend(action) {
     // ปรับข้อมูลในหน้าทันที ไม่ต้องรอโหลดชีตใหม่
     const rows = cpRows(kind), old = CPE.edit ? cpFind(kind, CPE.edit) : null;
     if (action === 'compDelete') { if (old) rows.splice(rows.indexOf(old), 1); }
-    else { const r = old || Array(Math.max(C.n, rows[0]?.length || 0)).fill(''); for (const [i, v] of Object.entries(cells)) r[+i] = v; if (!old) rows.push(r); }
+    else { const r = old || Array(Math.max(C.n, rows[0]?.length || 0)).fill(''); for (const [i, v] of Object.entries(cells)) r[+i] = v; if (!old) { r[4] = 'ยังไม่มีในสมุด'; rows.push(r); } }
     LE.invalidate(); $('#cpDlg').close(); fillSearch(); renderCompList(kind);
   } catch (e) { err(/ไม่รู้จักคำสั่ง/.test(e.message) ? 'Apps Script ยังเป็นเวอร์ชันเก่า: ต้องวาง Code.gs ใหม่แล้ว Deploy อีกครั้ง' : e.message); }
   finally { $('#cpSave').disabled = false; }
@@ -7782,8 +7874,8 @@ function renderHistory() {
     <line x1="20" x2="${W - 20}" y1="${py(max)}" y2="${py(max)}" class="grid"/><text x="20" y="${py(max) - 5}" class="axis">ประจำการ ${max} ลำ</text><line x1="20" x2="${W - 20}" y1="${py(0)}" y2="${py(0)}" class="grid"/>
     <polygon points="${px(0)},${py(0)} ${pts} ${px(show.length - 1)},${py(0)}" class="area"/><polyline points="${pts}" class="line"/>
     ${ready.map((v, i) => `<g class="hpt${i + off === state.snapIdx ? ' sel' : ''}" data-snap="${i + off}" tabindex="0" role="button"><circle cx="${px(i)}" cy="${py(v)}" r="${i + off === state.snapIdx ? 6 : 4}"/>${show.length <= 14 || i + off === state.snapIdx || i === show.length - 1 ? `<text x="${px(i)}" y="${py(v) - 11}" class="val">${v}</text>` : ''}${(i % step === 0 && show.length - 1 - i >= step / 2) || i === show.length - 1 ? `<text x="${px(i)}" y="${H - 6}" class="axis" text-anchor="middle">${fmtD(show[i].d)}</text>` : ''}</g>`).join('')}</svg>`;
-  { const fx = new Map(), hx = new Map(); const prev = {};
-    for (const s of S) { const k = s.d.getFullYear() * 12 + s.d.getMonth(); for (const x of s.fleet) { if (x.hours === null) continue; const p = prev[x.id]; if (p !== undefined && x.hours > p && x.hours - p < 24) { const m = x.kind === 'heli' ? hx : fx; m.set(k, (m.get(k) || 0) + x.hours - p); } prev[x.id] = x.hours; } }
+  { const fx = new Map(), hx = new Map(); const step = flyStepper();
+    for (const s of S) { const k = s.d.getFullYear() * 12 + s.d.getMonth(); for (const x of s.fleet) { if (x.hours === null) continue; const v = step(x.id, x.hours, s.d); if (v) { const m = x.kind === 'heli' ? hx : fx; m.set(k, (m.get(k) || 0) + v); } } }
     const lk = S.at(-1).d.getFullYear() * 12 + S.at(-1).d.getMonth(); let ks = Array.from({ length: 18 }, (_, i) => lk - 17 + i).filter(k => k >= S[0].d.getFullYear() * 12 + S[0].d.getMonth()); while (ks.length && !(fx.get(ks[0]) || hx.get(ks[0]))) ks.shift();
     $('#histHours').innerHTML = bars({ labels: ks.map(mShort), series: [{ name: 'เครื่องบิน', color: COL.navy, values: ks.map(k => fx.get(k) || 0) }, { name: 'เฮลิคอปเตอร์', color: COL.info, values: ks.map(k => hx.get(k) || 0) }], H: 210, unit: ' ชม.' }); }
   let feed = '';
@@ -7920,7 +8012,7 @@ function renderRepair() {
   let list = Object.values(REPAIR).filter(p => kind === 'all' || p.a.kind === kind);
   if (q) list = list.map(p => ({ ...p, ranges: (p.a.id + ' ' + p.a.type).toLowerCase().includes(q) ? p.ranges : p.ranges.filter(r => r.text.toLowerCase().includes(q)) })).filter(p => p.ranges.length);
   list.sort((x, y) => (y.ranges[0]?.end || 0) - (x.ranges[0]?.end || 0) || x.a.id.localeCompare(y.a.id));
-  $$('[data-rk]').forEach(b => b.setAttribute('aria-pressed', b.dataset.rk === kind));
+  $$('[data-rpk]').forEach(b => b.setAttribute('aria-pressed', b.dataset.rpk === kind));
   $('#repSum').textContent = `ข้อมูลจากรายงานประจำวัน ${fmtD(first)} – ${fmtD(lastD)} (${MODEL.snaps.length.toLocaleString()} วัน) · ${list.length} ลำ`;
   { const since = addDays(lastD, -365); const dd = Object.values(REPAIR).filter(p => kind === 'all' || p.a.kind === kind).map(p => {
       const c = { mx: 0, other: 0 }; for (const r of p.ranges) { if (r.end < since) continue; const s = r.start < since ? since : r.start; const n = Math.round((r.end - s) / DAY) + 1; c[r.status === 'mx' ? 'mx' : 'other'] += n; } return { a: p.a, ...c, t: c.mx + c.other }; })
@@ -8197,7 +8289,7 @@ function bind() {
     const det = t.closest('[data-detail]'); if (det) { openDetail(det.dataset.detail); return; }
 
     const pm = t.closest('[data-pm]'); if (pm) { state.planMode = pm.dataset.pm; renderPlan(); return; }
-    const rk = t.closest('[data-rk]'); if (rk) { state.repKind = rk.dataset.rk; renderRepair(); return; }
+    const rk = t.closest('[data-rpk]'); if (rk) { state.repKind = rk.dataset.rpk; renderRepair(); return; }
     const pk = t.closest('[data-pick]'); if (pk) { state.sel = pk.dataset.pick; renderMap(); renderSide(); $('#side').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }); return; }
       const tag = t.closest('#map .ac'); if (tag) { state.sel = tag.dataset.ac; renderMap(); renderSide(); return; }
     const ac = t.closest('[data-ac]'); if (ac && !t.closest('dialog')) { openDetail(ac.dataset.ac); return; }
@@ -8210,6 +8302,7 @@ function bind() {
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.target.closest('button, input, select, textarea, a')) return; // ปุ่มในแถวทำงานของตัวเอง
     const el = e.target.closest('#map .ac, #map .clu, tr[data-ac], tr[data-comp], [data-snap]'); if (!el) return; e.preventDefault(); el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
   $('#q').addEventListener('input', e => { state.q = e.target.value; renderFleet(); });
@@ -8290,8 +8383,8 @@ async function init() {
 }
 async function applyLive() {
   try {
-    const live = await loadLive();
-    MODEL = build(live); REPAIR = null; LE.invalidate(); state.snapIdx = MODEL.snaps.length - 1; fillSnapSelect(); state.zoom = null; fillSearch();
+    const t0 = Date.now(), live = await loadLive();
+    MODEL = build(live); MODEL._t = t0; DUE_LC.clear(); REPAIR = null; LE.invalidate(); state.snapIdx = MODEL.snaps.length - 1; fillSnapSelect(); state.zoom = null; fillSearch();
     const st = live._st, bad = Object.entries(st).filter(([k, v]) => v !== 'ok').map(([k]) => ({ s1: 'ชีต1', s2: 'ชีต2', log: 'Log', reg: 'ทะเบียนอากาศยาน', eng: 'เครื่องยนต์', prop: 'ใบพัด', book: 'สมุดประวัติ', ad: 'ADs Appliances' })[k]);
     $('#asof').innerHTML = `<span class="livedot" title="เชื่อมต่อ Google Sheet แบบสด"${bad.length ? ' style="background:#F59E0B"' : ''}></span>ข้อมูล ณ วันที่`;
     $('#src').textContent = 'เชื่อมต่อ Google Sheet แบบสด · โหลดเมื่อ ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.' + (bad.length ? ' · โหลดไม่ได้: ' + bad.join(', ') + ' (ใช้ข้อมูลที่ฝังไว้แทน)' : '');
@@ -8371,13 +8464,16 @@ function bgForecast() {
     const engs = comps.filter(c => c.kind === 'eng'), props = comps.filter(c => c.kind === 'prop');
     cover.push({ a, need: m.n, eng: engs.filter(c => c.oh).length, engList: engs, needP: m.prop ? (m.propSet ? 2 : m.np) : 0, prop: props.filter(c => c.cal || c.oh).length });
     for (const c of engs) {
-      if (!c.oh || !(rate > 0)) continue;
+      if (!c.oh || (!(rate > 0) && c.oh.rem > 0)) continue;
       const key = bgEngKey(c.model) || m.eng, E = BG_ENG[key]; if (!E) continue;
       const tbo = c.ohH || E.tbo, hsi = c.hsiH || tbo / 2, used = c.oh.used;
       const ohRef = bgRef(E.alias, E.ohAs || 'OH'), hsiRef = bgRef(E.alias, 'HSI');
       const push = (work, atH, ref) => { const d = at((atH - used) / rate); const fy = Math.max(fy0, bgFY(d)); if (fy > BG.to) return false;
         ev.push({ a, c, pos: c.pos, sn: c.sn, part: 'eng', model: key, work, fy, d, over: atH - used <= 0, tso: used, at: atH, rate, rateSrc, ref, cost: bgPrice(ref, fy), verify: E.verify, ohAs: work === 'OH' && E.ohAs }); return true; };
-      let base = 0; for (let k = 0; k < 4; k++) { if (used < base + hsi && !push('HSI', base + hsi, hsiRef)) break; if (used < base + tbo && !push('OH', base + tbo, ohRef)) break; base += tbo; if (base > used + rate * 8) break; }
+      let base = 0;
+      // เกินรอบ Overhaul แล้ว: ลงเป็นงานปีนี้ แล้วเริ่มนับรอบใหม่จากชั่วโมงปัจจุบัน
+      if (used >= tbo) { push('OH', tbo, ohRef); if (!(rate > 0)) continue; base = used; }
+      for (let k = 0; k < 4; k++) { if (used < base + hsi && !push('HSI', base + hsi, hsiRef)) break; if (used < base + tbo && !push('OH', base + tbo, ohRef)) break; base += tbo; if (base > used + rate * 8) break; }
     }
     if (m.prop && props.length) {
       // ใบพัดครบตามปฏิทินหรือชั่วโมง แล้วแต่อย่างไหนถึงก่อน
