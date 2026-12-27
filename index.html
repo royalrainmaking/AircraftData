@@ -7151,7 +7151,7 @@ function mergeCompTab(nw, old) {
   const seen = new Set(); const out = [nw[0]];
   for (const r of nw.slice(1)) { const key = k(r[3]); seen.add(key); const o = om.get(key); const noBook = !clean(r[4]) || clean(r[4]) === 'ยังไม่มีในสมุด';
     if (o && noBook) { const m = unpair(o, r.length); for (let i = 2; i < r.length; i++) if (i !== 4 && clean(r[i])) m[i] = r[i]; out.push(m); } else out.push(r); }
-  for (const r of old.slice(1)) if (!seen.has(k(r[3]))) out.push(unpair(r, r.length));
+  // ทะเบียนในชีตใหม่เป็นหลัก: รายการที่ลบออกจากชีตใหม่แล้ว (เช่น S/N เดิมก่อนเปลี่ยน Hub) ไม่ดึงกลับมาจากชีตเดิม
   return out;
 }
 // ถ้ามีหลายชิ้นติดตั้งตำแหน่งเดียวกันบนลำเดียวกัน ใช้ชิ้นที่ติดตั้งล่าสุดตามสมุดประวัติ ที่เหลือเปลี่ยนเป็น "ตรวจสอบสถานะ" อัตโนมัติ
